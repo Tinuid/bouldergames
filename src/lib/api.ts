@@ -4,6 +4,7 @@ import { computePoints, normalizeResult } from './scoring'
 import { sessionPhase } from './sessionPhase'
 import { deleteBoulderImage } from './images'
 import { toError } from './errors'
+import { scoringFromSession } from '../types'
 import type {
   Boulder,
   Feedback,
@@ -226,21 +227,46 @@ export async function recomputeSessionResults(params: {
   results: Result[]
   boulders: Boulder[]
   scoring: ScoringConfig
-}): Promise<void> {
+}): Promise<number> {
+  // Gibt zurück, wie viele Ergebnisse nach dem zweiten Versuch noch nicht aktualisiert sind
+  // (0 = alles neu berechnet).
   let results = params.results
   let boulders = params.boulders
+  let notUpdated: string[] = []
   for (let attempt = 0; attempt < 2; attempt++) {
-    const notUpdated = await setResultPoints(
+    if (attempt > 0) {
+      // Stand hat sich zwischendurch geändert – frisch laden und noch einmal rechnen.
+      ;[results, boulders] = await Promise.all([
+        listResults(params.sessionId),
+        listBoulders(params.sessionId),
+      ])
+    }
+    notUpdated = await setResultPoints(
       params.sessionId,
       buildPointsPayload(results, boulders, params.scoring),
     )
-    if (notUpdated.length === 0)
-      return // Stand hat sich zwischendurch geändert – frisch laden und noch einmal rechnen.
-    ;[results, boulders] = await Promise.all([
-      listResults(params.sessionId),
-      listBoulders(params.sessionId),
-    ])
+    if (notUpdated.length === 0) return 0
   }
+  return notUpdated.length
+}
+
+// „Punkte neu berechnen“ (Host-Knopf im Einstellungsdialog, auch nach Spielende): Session,
+// Ergebnisse und Boulder frisch laden und mit den GESPEICHERTEN Regeln neu rechnen. Heilt
+// Punkte, die nach einer gescheiterten Neuberechnung auf alten Regeln stehen geblieben sind.
+// Gibt die Zahl der übrig gebliebenen Ergebnisse zurück (wie recomputeSessionResults).
+export async function recomputeSessionFromServer(sessionId: string): Promise<number> {
+  const [session, results, boulders] = await Promise.all([
+    getSessionById(sessionId),
+    listResults(sessionId),
+    listBoulders(sessionId),
+  ])
+  if (!session) throw new Error('Die Challenge gibt es nicht mehr.')
+  return recomputeSessionResults({
+    sessionId,
+    results,
+    boulders,
+    scoring: scoringFromSession(session),
+  })
 }
 
 // Ein Eintrag je Ergebnis: neue Punkte plus der Stand, auf dem sie beruhen

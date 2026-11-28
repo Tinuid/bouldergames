@@ -384,7 +384,14 @@ aber über die RPC `set_result_points` (Migration `0022`) in **einer** Anweisung
 `points`, nur wo `status`/`attempts`/Grad noch dem verwendeten Stand entsprechen, und nur echte
 Änderungen (sonst setzte `trg_results_touch` `updated_at` neu und jede Zeile erzeugte ein
 Realtime-Ereignis). Übersprungene oder neu hinzugekommene Ergebnisse meldet die RPC zurück; dann wird
-einmal frisch geladen und erneut geschrieben. Früher lief das als Upsert je Ergebnis mit status/attempts
+einmal frisch geladen und erneut geschrieben. Was danach noch übrig ist, gibt `recomputeSessionResults` als Zahl
+zurück (0 = alles neu berechnet). Der `EditSessionDialog` friert die Regeln beim Öffnen ein
+(`useState(() => scoringFromSession(session))`), entscheidet über `willRecompute` in
+`src/lib/recompute.ts` und merkt sich eine gescheiterte Neuberechnung („Neuberechnung ausstehend“,
+das nächste Speichern rechnet in jedem Fall). Nach Spielende sendet er die Regeln aus der Session statt
+aus dem Formular und rechnet nichts neu. Reparaturweg: der Host-Knopf **„Punkte neu berechnen“** im
+selben Dialog (auch nach Spielende) lädt Session, Ergebnisse und Boulder frisch und rechnet mit den
+**gespeicherten** Regeln (`recomputeSessionFromServer`). Früher lief das als Upsert je Ergebnis mit status/attempts
 aus dem React-State des Hosts – gleichzeitige Einträge anderer gingen dabei verloren, ein Netzabbruch
 hinterließ halb umgerechnete Punkte. Restrisiko: speichert ein anderes Gerät zeitgleich noch mit den
 **alten** Regeln, behält dieses Ergebnis im Einzelfall seine alten Punkte.
