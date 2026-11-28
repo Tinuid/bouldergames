@@ -252,7 +252,7 @@ Einstellungen (`SessionSettingsFields`), Eingabe (`ResultEditor`), Session-Kopf,
 `countsAttempts` fragen **nur diese Eigenschaften** ab – keine Abfragen auf einzelne Modus-Werte
 verstreuen. Angekündigte Einträge stehen in `UPCOMING_MODES`, `UPCOMING_FORMS` und `UPCOMING_EXTRAS`
 (`defaultOn: false`) und erscheinen in Schritt 1 als graue Kacheln; Icons liegen in
-`src/components/gameModeIcons.tsx`. Ein neuer Modus braucht: Katalog-Eintrag, `GameMode`-Typ,
+`src/components/gameModeIcons.tsx`. Ein neuer Modus braucht: Katalog-Eintrag, Wert in `GAME_MODE_VALUES` (`types.ts`, daraus der `GameMode`-Typ; der Drift-Test vergleicht ihn mit dem CHECK),
 Migration für den CHECK auf `game_mode` und seine Wertungsregel (`computePoints` bzw. `scoreSession`).
 `'flash_only'` („Nur Flash“): in `computePoints` bringt nur ein Flash die Flash-Punkte,
 alles andere 0 – Versuchskosten und Strafmodus wirken nicht, ×Grad und Boulder der Woche schon.

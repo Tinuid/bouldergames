@@ -311,11 +311,13 @@ export default function SessionView() {
     if (exists) goToBoulder(returnToBoulderId)
   }, [returnToBoulderId, boulders, goToBoulder, navigate, location.pathname])
 
+  // Erst zeigen, wenn die Challenge geladen ist – sonst liefe der Toast unter „Lädt …“ ab.
+  const sessionLoaded = session != null
   useEffect(() => {
-    if (!routeNotice) return
+    if (!routeNotice || !sessionLoaded) return
     setSaveError(routeNotice)
     navigate(location.pathname, { replace: true, state: null })
-  }, [routeNotice, navigate, location.pathname])
+  }, [routeNotice, sessionLoaded, navigate, location.pathname])
 
   // Nach dem Anspringen zum Boulder scrollen und das Aufleuchten nach der Animation wieder
   // zurücknehmen (damit die animate-bump-Klasse beim nächsten Mal erneut auslösen kann).
