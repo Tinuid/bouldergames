@@ -42,7 +42,7 @@ grant execute on function public.delete_feedback(uuid, text) to authenticated;
 -- PASSWORT ersetzen:
 --
 --   insert into public.app_config (key, value)
---   values ('feedback_admin_key', extensions.crypt('DEIN-LOESCH-PASSWORT', extensions.gen_salt('bf')))
+--   values ('feedback_admin_key', extensions.crypt('DEIN-LOESCH-PASSWORT', extensions.gen_salt('bf', 10)))
 --   on conflict (key) do update set value = excluded.value;
 --
 -- Dieses Passwort wird in der App beim ersten Löschen abgefragt (pro Sitzung im

@@ -79,7 +79,7 @@ Dev-Server neu starten. Backend-seitig müssen zwei Dinge im Supabase-Dashboard 
 11. `supabase/migrations/0010_feedback_admin_hash.sql` ausführen (aktiviert `pgcrypto` und stellt
     `delete_feedback` auf einen bcrypt-**Hash**-Vergleich um – das Lösch-Passwort liegt nicht mehr
     im Klartext in `app_config`) und **danach einmalig das Lösch-Passwort gehasht setzen**
-    (auskommentiertes `insert … crypt('…', gen_salt('bf'))` im File, Passwort ersetzen). Ohne
+    (auskommentiertes `insert … crypt('…', gen_salt('bf', 10))` im File, Passwort ersetzen). Ohne
     gesetztes Passwort ist Löschen gesperrt. Idempotent. In der App wird das Passwort beim ersten
     Löschen abgefragt und nur **im Speicher** der Sitzung gemerkt (nicht im `localStorage`).
 12. `supabase/migrations/0011_shared_scoring.sql` ausführen (legt die `sessions.shared_scoring`-
@@ -169,6 +169,16 @@ Dev-Server neu starten. Backend-seitig müssen zwei Dinge im Supabase-Dashboard 
     `app_config.difficulty_codes_v2` nur einmal, der Rescale-Trigger ist dabei abgeschaltet – Punkte
     ändern sich nicht. Idempotent. **0008, 0015 und 0019 danach nicht erneut ausführen** – sie setzten
     Funktion bzw. CHECK auf die alten Codes zurück.
+27. `supabase/migrations/0025_image_path_guard.sql` ausführen – unabhängig von einer App-Version.
+    Trigger `trg_boulders_image_path`: ein Client darf `boulders.image_path` nur auf `null` oder ein
+    Foto im **eigenen** Ordner (`<auth.uid()>/<uuid>.jpg`) setzen, ein unveränderter Wert geht immer
+    durch. `cleanup_stale_sessions` gibt nur noch Pfade zurück, auf die kein Boulder einer bleibenden
+    Session und kein `gym_boulders`-Eintrag mehr verweist (maßgebliche Fassung statt 0023). Dazu
+    Rechte-Hygiene: Hilfsfunktionen und `delete_feedback` nicht mehr für `anon`, fester `search_path`
+    an `set_boulder_seq`/`touch_updated_at`. Idempotent. Vorher `supabase/checks/0025_preflight.sql`
+    (lesend) und `supabase/checks/0025_probe.sql` (Probe mit garantiertem Rollback), Rückweg
+    `supabase/rollback/0025_image_path_guard_down.sql`. **0012 und 0023 danach nicht erneut
+    ausführen** – sie setzten das Cleanup auf den Stand ohne Referenzabgleich zurück.
 
 `src/lib/supabase.ts` wirft bewusst **nicht** beim Import, wenn die Env fehlt (Client wird mit
 Platzhaltern erzeugt), damit die App startet und eine Konfigurations-Meldung zeigt.
@@ -378,7 +388,10 @@ nächtlicher Cron alte Sessions weg. Die Logik steckt in der `security definer`-
 `cleanup_stale_sessions()` (Migration `0012`): sie löscht alle Sessions, auf die **eines** der
 Kriterien zutrifft – inaktiv > 14 Tage (jüngste Aktivität über `results`/`boulders`/`participants`),
 leer (keine Teilnehmer, mit 1h Grace-Period) oder älter als 6 Wochen – und gibt die `image_path`s der
-gelöschten Boulder zurück. Der `on delete cascade` räumt `participants`/`boulders`/`results` mit, **nicht**
+gelöschten Boulder zurück, seit `0025` aber nur die, auf die danach kein anderer Boulder und kein
+Karten-Boulder mehr verweist. Weil die Function mit `service_role` jeden zurückgegebenen Pfad löscht,
+darf ein Client `boulders.image_path` nur auf Fotos im eigenen Ordner setzen (Trigger
+`trg_boulders_image_path`, ebenfalls `0025`). Der `on delete cascade` räumt `participants`/`boulders`/`results` mit, **nicht**
 aber den Storage-Bucket – darum entfernt die Edge Function `supabase/functions/cleanup-stale-sessions`
 die zurückgegebenen Fotos batchweise aus `boulder-images`. Pfade-Sammeln und Löschen laufen in **einer**
 Transaktion in der RPC (kein Race). Die Function läuft mit `service_role` (umgeht RLS) und ist über das
@@ -602,6 +615,9 @@ existiert. Für erneute Läufe `drop policy if exists ...` voranstellen oder gez
 Statements ausführen. Neuere Migrationen (z.B. `0002_boulder_images.sql`) sind bewusst idempotent
 geschrieben (`add column if not exists`, `drop policy if exists` vor jedem `create policy`,
 `on conflict` beim Bucket-Insert) – als Konvention für künftige Migrationen so beibehalten.
+Seit 0025 gehören zu einer riskanten Migration ein lesender Pre-flight und eine Probe in
+`supabase/checks/` (Probe = `DO`-Block, der als Rolle `authenticated` mit JWT-Claims testet und mit
+einer Exception endet, damit alles zurückrollt) sowie ein Rückweg in `supabase/rollback/`.
 TypeScript-Typen für die Tabellen liegen in `src/types.ts` und müssen bei Schemaänderungen
 manuell synchron gehalten werden.
 
