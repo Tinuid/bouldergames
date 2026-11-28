@@ -603,7 +603,16 @@ nur noch an, und im `EditSessionDialog` sind Spielmodus und Punkteregeln gesperr
 und zeigt „beendet“.
 
 **Verlauf gerätelokal.** Ohne Accounts merkt sich `src/lib/localHistory.ts` besuchte Sessions in
-`localStorage` (für die "Zuletzt gespielt"-Liste auf `Home`).
+`localStorage` (für die "Zuletzt gespielt"-Liste auf `Home`). Neue `localStorage`-Zugriffe laufen über
+`src/lib/safeStorage.ts` (`safeGet`/`safeSet`/`safeRemove`): bei gesperrten Website-Daten wirft schon
+der Zugriff auf `localStorage` – das darf nie einen Screen oder ein Speichern abbrechen.
+
+**Fehlergrenze und Anlegen (seit 1.31.0).** `RouteErrorBoundary` sitzt in `AppContent` um `<Routes>`
+(`key={location.pathname}`, zurückgesetzt bei jedem Screenwechsel) und zeigt „Neu laden“ und „Zur
+Startseite“ statt einer weißen Seite; `UpdateBanner` liegt bewusst außerhalb. `CreateSession` merkt sich
+die angelegte Challenge in einem Ref: scheitert danach das Übernehmen vom Lageplan, geht es trotzdem in
+die Challenge (Hinweis per Router-State `notice`, `SessionView` zeigt ihn einmal als Meldung) – ein
+zweites Absenden legt kein Duplikat an. Der Sprung in die neue Challenge nutzt `replace`.
 
 **Routing/Screens.** `src/App.tsx` rendert erst nach erfolgreichem Auth-Bootstrap. Routen:
 `/` (Home), `/create`, `/join` + `/join/:code`, `/s/:sessionId` (`SessionView` – Hauptscreen;

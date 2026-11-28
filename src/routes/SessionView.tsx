@@ -23,6 +23,7 @@ import { gameModeInfo, isDefaultGameMode } from '../lib/gameModes'
 import { GAME_MODE_ICONS } from '../components/gameModeIcons'
 import { deleteBoulderImage, uploadBoulderImage } from '../lib/images'
 import { forgetSession, rememberSession } from '../lib/localHistory'
+import { safeGet, safeSet } from '../lib/safeStorage'
 import { DIFFICULTIES } from '../lib/difficulty'
 import { countsAttempts, isResultDone } from '../lib/scoring'
 import { BOULDER_COLORS, colorSwatch } from '../lib/colors'
@@ -62,8 +63,10 @@ export default function SessionView() {
   // Router-State (nicht in der URL – der Sprung ist flüchtig und muss keinen Reload
   // überleben; ?boulder= ist bereits mit der Karten-Boulder-Id belegt).
   const location = useLocation()
-  const returnToBoulderId = (location.state as { highlightBoulderId?: string } | null)
-    ?.highlightBoulderId
+  const routeState = location.state as { highlightBoulderId?: string; notice?: string } | null
+  const returnToBoulderId = routeState?.highlightBoulderId
+  // Hinweis aus CreateSession (z.B. Lageplan-Boulder nicht übernommen) – einmal als Meldung zeigen.
+  const routeNotice = routeState?.notice
   const { userId } = useAuth()
   const { session, participants, boulders, results, loading, error, notFound, refresh } =
     useRealtimeSession(sessionId)
@@ -171,30 +174,44 @@ export default function SessionView() {
   const [hideOthers, setHideOthers] = useState(true)
   useEffect(() => {
     if (!sessionId) return
-    const v = localStorage.getItem(`bg:hideOthers:${sessionId}`)
+    const v = safeGet(`bg:hideOthers:${sessionId}`)
     if (v != null) setHideOthers(v === '1')
   }, [sessionId])
   const toggleHideOthers = useCallback(() => {
     setHideOthers((v) => {
       const next = !v
-      if (sessionId) localStorage.setItem(`bg:hideOthers:${sessionId}`, next ? '1' : '0')
+      if (sessionId) safeSet(`bg:hideOthers:${sessionId}`, next ? '1' : '0')
       return next
     })
   }, [sessionId])
 
-  // Session im gerätelokalen Verlauf merken, sobald sie geladen ist.
+  // Session im gerätelokalen Verlauf merken, sobald sie geladen ist. Abhängig nur von den
+  // gemerkten Werten – jedes Nachladen liefert neue Objekte, und der Verlauf soll nicht nach
+  // jedem Tipp neu geschrieben werden (UI-28).
+  const historyId = session?.id
+  const historyCode = session?.join_code
+  const historyName = session?.name
+  const historyGameMode = session?.game_mode
+  const historyEndedAt = session?.ends_at
+  const historyDisplayName = myParticipant?.display_name
   useEffect(() => {
-    if (session && myParticipant) {
-      rememberSession({
-        sessionId: session.id,
-        code: session.join_code,
-        name: session.name,
-        displayName: myParticipant.display_name,
-        gameMode: session.game_mode,
-        endedAt: session.ends_at,
-      })
+    if (
+      historyId == null ||
+      historyCode == null ||
+      historyName == null ||
+      historyDisplayName == null
+    ) {
+      return
     }
-  }, [session, myParticipant])
+    rememberSession({
+      sessionId: historyId,
+      code: historyCode,
+      name: historyName,
+      displayName: historyDisplayName,
+      gameMode: historyGameMode,
+      endedAt: historyEndedAt,
+    })
+  }, [historyId, historyCode, historyName, historyDisplayName, historyGameMode, historyEndedAt])
 
   // Index: (boulderId+participantId) -> Result für mich, und
   // boulderId -> (participantId -> Result) für die Pro-Spieler-Eingabe (shared_scoring)
@@ -294,6 +311,12 @@ export default function SessionView() {
     navigate(location.pathname, { replace: true, state: null })
     if (exists) goToBoulder(returnToBoulderId)
   }, [returnToBoulderId, boulders, goToBoulder, navigate, location.pathname])
+
+  useEffect(() => {
+    if (!routeNotice) return
+    setSaveError(routeNotice)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [routeNotice, navigate, location.pathname])
 
   // Nach dem Anspringen zum Boulder scrollen und das Aufleuchten nach der Animation wieder
   // zurücknehmen (damit die animate-bump-Klasse beim nächsten Mal erneut auslösen kann).

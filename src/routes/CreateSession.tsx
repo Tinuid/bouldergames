@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { addBouldersFromGym, createSession, listGymBouldersByIds } from '../lib/api'
 import { rememberSession } from '../lib/localHistory'
 import { gameModeInfo, isGameMode } from '../lib/gameModes'
-import { DEFAULT_SCORING, type GameMode, type GymBoulder } from '../types'
+import { DEFAULT_SCORING, type GameMode, type GymBoulder, type Session } from '../types'
 import { ChevronLeft, Plan } from '../components/icons'
 import GameModePicker from '../components/GameModePicker'
 import SessionSettingsFields, {
@@ -89,6 +89,9 @@ export default function CreateSession() {
   const [hostName, setHostName] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Die schon angelegte Challenge: scheitert danach etwas (z.B. das Übernehmen vom Lageplan),
+  // führt ein erneutes Absenden nicht zu einem Duplikat, sondern in diese Challenge (UI-13).
+  const createdRef = useRef<Session | null>(null)
 
   const patch = (p: Partial<SessionSettingsValues>) => setSettings((s) => ({ ...s, ...p }))
 
@@ -102,27 +105,25 @@ export default function CreateSession() {
     setSubmitting(true)
     setError(null)
     try {
-      const session = await createSession({
-        name: settings.name,
-        hostId: userId,
-        hostName,
-        scoring: {
-          mode: settings.mode,
-          flashPoints: settings.flashPoints,
-          topPoints: settings.topPoints,
-          attemptCost: settings.attemptCost,
-          penaltyMode: settings.penaltyMode,
-          gameMode: chosenMode ?? DEFAULT_SCORING.gameMode,
-        },
-        sharedScoring: settings.sharedScoring,
-        isPublic: settings.isPublic,
-        sharedControl: settings.sharedControl,
-      })
-      // Boulder von der Karte übernehmen, solange wir noch im try-Block sind: ein
-      // Fehler landet damit in derselben Meldung und die Challenge bleibt bestehen.
-      if (gymBoulders.length > 0) {
-        await addBouldersFromGym({ sessionId: session.id, userId, boulders: gymBoulders })
-      }
+      const session =
+        createdRef.current ??
+        (await createSession({
+          name: settings.name,
+          hostId: userId,
+          hostName,
+          scoring: {
+            mode: settings.mode,
+            flashPoints: settings.flashPoints,
+            topPoints: settings.topPoints,
+            attemptCost: settings.attemptCost,
+            penaltyMode: settings.penaltyMode,
+            gameMode: chosenMode ?? DEFAULT_SCORING.gameMode,
+          },
+          sharedScoring: settings.sharedScoring,
+          isPublic: settings.isPublic,
+          sharedControl: settings.sharedControl,
+        }))
+      createdRef.current = session
       rememberSession({
         sessionId: session.id,
         code: session.join_code,
@@ -130,7 +131,19 @@ export default function CreateSession() {
         displayName: hostName.trim(),
         gameMode: session.game_mode,
       })
-      navigate(`/s/${session.id}`)
+      let notice: string | undefined
+      if (gymBoulders.length > 0) {
+        try {
+          await addBouldersFromGym({ sessionId: session.id, userId, boulders: gymBoulders })
+        } catch (err) {
+          // Die Challenge steht – nicht im Formular hängen bleiben (ein zweites Absenden legte
+          // sonst eine zweite an), sondern hinein und dort sagen, wie man nachholt.
+          console.error('Boulder vom Lageplan übernehmen fehlgeschlagen', err)
+          notice = `Boulder vom Lageplan nicht übernommen (${errorMessage(err, 'Fehler')}) – über „+ Hinzufügen → Vom Lageplan“ nachholen.`
+        }
+      }
+      // replace: „Zurück“ aus der neuen Challenge führt nicht wieder ins Formular.
+      navigate(`/s/${session.id}`, { replace: true, state: notice ? { notice } : null })
     } catch (err) {
       setError(errorMessage(err, 'Erstellen fehlgeschlagen.'))
       setSubmitting(false)

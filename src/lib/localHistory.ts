@@ -3,6 +3,7 @@
 // sie auf der Startseite wiederfindet und erneut betreten kann.
 
 import type { GameMode } from '../types'
+import { safeGet, safeSet } from './safeStorage'
 
 const KEY = 'boulder.history.v1'
 
@@ -22,7 +23,7 @@ export interface HistoryEntry {
 
 export function getHistory(): HistoryEntry[] {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = safeGet(KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw) as HistoryEntry[]
     return parsed.sort((a, b) => b.lastVisited - a.lastVisited)
@@ -35,10 +36,12 @@ export function rememberSession(entry: Omit<HistoryEntry, 'lastVisited'>): void 
   const now = Date.now()
   const existing = getHistory().filter((e) => e.sessionId !== entry.sessionId)
   const next = [{ ...entry, lastVisited: now }, ...existing].slice(0, 30)
-  localStorage.setItem(KEY, JSON.stringify(next))
+  // Gesperrter Speicher: ohne Verlauf weiter – nie werfen, sonst scheiterte z.B. das Anlegen
+  // einer Challenge erst NACH dem Insert (CS-08).
+  safeSet(KEY, JSON.stringify(next))
 }
 
 export function forgetSession(sessionId: string): void {
   const next = getHistory().filter((e) => e.sessionId !== sessionId)
-  localStorage.setItem(KEY, JSON.stringify(next))
+  safeSet(KEY, JSON.stringify(next))
 }
