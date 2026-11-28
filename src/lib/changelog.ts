@@ -13,6 +13,11 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.30.3',
+    date: '29.11.2026',
+    text: 'Fotos sind besser geschützt: Das nächtliche Aufräumen alter Challenges löscht nur noch Fotos, die nirgends mehr gebraucht werden – Bilder der Hallenkarte und anderer Challenges bleiben sicher.',
+  },
+  {
     version: '1.30.2',
     date: '14.11.2026',
     text: 'Neue Versionen melden sich jetzt oben mit „Update verfügbar“ – ein Tipp auf „Neu laden“, und sie ist da. Wer das wegklickt, bekommt das Update beim nächsten Zurückkehren in die App.',

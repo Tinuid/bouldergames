@@ -49,8 +49,12 @@ begin
   insert into public.boulders (session_id, created_by, image_path)
   values (v_s, v_a, v_b::text || '/' || gen_random_uuid()::text || '.jpg')
   returning id into v_legacy;
-  select id, image_path into v_gym_id, v_gym
-  from public.gym_boulders where image_path is not null limit 1;
+  select id into v_gym_id from public.gym_boulders limit 1;
+  -- Karten-Foto aus einem FREMDEN Ordner: liegt es in v_a's Ordner, darf v_a es setzen.
+  select image_path into v_gym
+  from public.gym_boulders
+  where image_path is not null and split_part(image_path, '/', 1) <> v_a::text
+  limit 1;
 
   -- 1. eigenes Foto anlegen → erlaubt (prüft zugleich die Rechte der Hilfsfunktionen in RLS)
   begin
@@ -158,14 +162,18 @@ begin
   end if;
 
   -- 8. Rechte der Hilfsfunktionen
-  report := report || case when not has_function_privilege('anon', 'public.is_session_member(uuid)', 'execute')
-                             and has_function_privilege('authenticated', 'public.is_session_member(uuid)', 'execute')
-                             and not has_function_privilege('anon', 'public.can_control_session(uuid)', 'execute')
-                             and has_function_privilege('authenticated', 'public.can_control_session(uuid)', 'execute')
-                             and not has_function_privilege('anon', 'public.delete_feedback(uuid, text)', 'execute')
-                             and has_function_privilege('authenticated', 'public.delete_feedback(uuid, text)', 'execute')
-    then E'\nOK   8 Rechte: anon gesperrt, authenticated erlaubt'
-    else E'\nFEHL 8 Rechte stimmen nicht' end;
+  select count(*) into v_n
+  from unnest(array[
+    'public.is_session_host(uuid)', 'public.is_session_member(uuid)',
+    'public.owns_participant(uuid)', 'public.can_score_others(uuid)',
+    'public.is_session_open(uuid)', 'public.can_control_session(uuid)',
+    'public.delete_feedback(uuid, text)'
+  ]) f
+  where has_function_privilege('anon', f, 'execute')
+     or not has_function_privilege('authenticated', f, 'execute');
+  report := report || case when v_n = 0
+    then E'\nOK   8 Rechte: anon gesperrt, authenticated erlaubt (7 Funktionen)'
+    else E'\nFEHL 8 Rechte stimmen bei ' || v_n || ' Funktionen nicht' end;
 
   -- 9. Cleanup gibt nur unreferenzierte Pfade zurück
   v_shared := v_b::text || '/' || gen_random_uuid()::text || '.jpg';
