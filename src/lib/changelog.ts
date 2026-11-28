@@ -13,6 +13,11 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.31.0',
+    date: '29.11.2026',
+    text: 'Speichern ist verlässlicher: Klappt ein Eintrag nicht (z.B. kein Netz in der Halle), springt die Karte auf den gespeicherten Stand zurück, statt ein Ergebnis zu zeigen, das nie angekommen ist. Schnelles Tippen auf „+ Versuch“ verliert keine Versuche mehr. Ein versehentliches Top lässt sich ohne Versuchszähler wieder ganz zurücknehmen.\nFür Hosts: Unter „Einstellungen bearbeiten“ gibt es jetzt „Punkte neu berechnen“ – falls eine Neuberechnung unterbrochen wurde.\nAußerdem: verständliche deutsche Fehlermeldungen, eine Meldung beim Beitreten ohne Netz, und statt einer weißen Seite gibt es bei einem Fehler „Neu laden“.',
+  },
+  {
     version: '1.30.3',
     date: '29.11.2026',
     text: 'Fotos sind besser geschützt: Das nächtliche Aufräumen alter Challenges löscht nur noch Fotos, die nirgends mehr gebraucht werden – Bilder der Hallenkarte und anderer Challenges bleiben sicher.',

@@ -1,7 +1,7 @@
 {
   "name": "boulder-challenges",
   "private": true,
-  "version": "1.30.3",
+  "version": "1.31.0",
   "type": "module",
   "engines": {
     "node": "22.x"
