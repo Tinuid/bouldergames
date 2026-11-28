@@ -1,3 +1,8 @@
+> **Historisch, nicht gepflegt.** Stand Version 1.3.1 (Juni 2026). Mehrere Aussagen sind überholt –
+> u.a. ist #1 seit Migration 0013 (öffentliche Lobby) **nicht** mehr entschärft, die Grad-Codes und die
+> Zahl der Migrationen stimmen nicht mehr, und das PWA-Update läuft nicht mehr über `autoUpdate`.
+> Gültig sind das Audit unter `audit/` und die gepflegte Liste [`docs/akzeptierte-risiken.md`](../akzeptierte-risiken.md).
+
 # Code-Review – Boulder Challenges
 
 Stand: 2026-06-04 · Reviewter Stand: `main` @ `1db1e71` (Version 1.3.1)

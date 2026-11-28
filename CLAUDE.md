@@ -15,13 +15,22 @@ Anonymous Auth) als Backend. UI-Texte und Kommentare sind auf Deutsch.
 npm run dev          # Vite Dev-Server (http://localhost:5173)
 npm run build        # tsc --noEmit && vite build  (Typecheck + Production-Build inkl. PWA-SW)
 npm run preview      # Production-Build lokal testen (Service Worker aktiv)
-npm run test         # Vitest einmalig (Scoring-Unit-Tests)
+npm run test         # Vitest einmalig (Unit-Tests der reinen Logik in src/**/*.test.ts)
+npm run typecheck    # tsc --noEmit
+npm run ci           # eslint --max-warnings 0 && tsc --noEmit && vitest run (wie die CI)
 npm run test:watch   # Vitest im Watch-Modus
 
 # Einzelnen Test / Filter:
 npx vitest run src/lib/scoring.test.ts
 npx vitest run -t "Flash"
 ```
+
+**CI:** `.github/workflows/ci.yml` läuft auf jedem Push und Pull Request (Node 22, `npm ci && npm run ci
+&& npm run build`, ohne `.env`). Jeder Commit soll damit grün sein. Tests laufen in der Umgebung `node`
+(kein DOM) – Logik darum in reine Funktionen ziehen; wer `localStorage` braucht, stubbt es mit
+`vi.stubGlobal`. `src/lib/schemaDrift.test.ts` liest die maßgeblichen Migrationen per `?raw` und
+vergleicht CHECKs und das Faktor-CASE mit `DIFFICULTIES` bzw. `GAME_MODE_VALUES` – kommt eine neuere
+Fassung von Trigger oder CHECK, dort den Import umstellen.
 
 Build nutzt bewusst `tsc --noEmit && vite build` (keine TS-Projekt-Referenzen – die lösten
 TS6310 aus, weil `tsc -b` referenzierte Projekte mit `noEmit` ablehnt). Vite kompiliert
@@ -189,7 +198,9 @@ Platzhaltern erzeugt), damit die App startet und eine Konfigurations-Meldung zei
 **Identität ohne Login.** Es gibt keine Accounts. Jedes Gerät meldet sich beim App-Start per
 Supabase **Anonymous Sign-in** an (`AuthProvider` in `src/hooks/useAuth.tsx` → `ensureAnonymousSession`).
 Die resultierende `auth.uid()` ist die stabile Identität, an der alles hängt: `sessions.host_id`,
-`participants.user_id`, `boulders.created_by`. Beitritt zu einer Session läuft rein über den
+`participants.user_id`, `boulders.created_by`. Darum meldet sich der Bootstrap **nicht** neu an, wenn
+`getSession` einen wiederholbaren Netzfehler meldet (`isAuthRetryableFetchError`, seit 1.31.0) – er wirft,
+und die Fehlermaske bietet „Erneut versuchen“; sonst ersetzte ein Netzwackler die Identität des Geräts. Beitritt zu einer Session läuft rein über den
 kurzen `join_code` (kein Token).
 
 **Öffentliche Sessions (opt-in).** Pro Session wählbares Flag `sessions.is_public` (Migration
@@ -320,8 +331,9 @@ hochladen, dann `addBoulder` mit dem zurückgegebenen Pfad. `BoulderCard` zeigt 
 via `is_session_member`, siehe Migration `0009`) kann Grad/Farbe/Foto **jedes** Boulders ändern oder
 ihn löschen – nicht mehr nur Ersteller/Host. `AddBoulderDialog` dient als Anlegen- **und**
 Bearbeiten-Dialog (Prop `boulder` gesetzt ⇒ Edit-Modus, Felder vorbelegt); `BoulderCard` zeigt dafür
-einen ✎-Button, sobald `SessionView` ein `onEdit` reicht (jetzt immer). `updateBoulder` schreibt die Änderung;
-ein neues Foto wird hochgeladen und das alte best-effort via `deleteBoulderImage` aufgeräumt. Im
+einen ✎-Button, sobald `SessionView` ein `onEdit` reicht (jetzt immer). `updateBoulder` schreibt die Änderung.
+Reihenfolge beim Foto (seit 1.31.0): erst das neue hochladen, dann `updateBoulder`, erst danach das alte
+best-effort via `deleteBoulderImage` löschen; scheitert das Schreiben, wird der neue Upload wieder entfernt. Im
 Multiplikator-Modus hängen die Punkte am Grad – die Neuberechnung **aller** Ergebnisse (auch
 fremder) übernimmt der DB-Trigger aus `0004` serverseitig, weil die `results_update`-RLS einem
 Nicht-Host das Schreiben fremder Ergebnisse verbietet.
@@ -617,7 +629,7 @@ zweites Absenden legt kein Duplikat an. Der Sprung in die neue Challenge nutzt `
 **Routing/Screens.** `src/App.tsx` rendert erst nach erfolgreichem Auth-Bootstrap. Routen:
 `/` (Home), `/create`, `/join` + `/join/:code`, `/s/:sessionId` (`SessionView` – Hauptscreen;
 wird die Session über einen geteilten Link ohne vorherigen Beitritt geöffnet, zeigt er inline ein
-Namens-/Beitritts-Formular), `/s/:sessionId/rangliste` (`SessionLeaderboard` – vollständige
+Namens-/Beitritts-Formular – `SessionJoinForm`, mit Fehlermeldung und leerbarem Namensfeld), `/s/:sessionId/rangliste` (`SessionLeaderboard` – vollständige
 Rangliste; der Spieler-Vergleich `PlayerDetail` hängt an `?player=<participantId>` und **nicht** an
 React-State, damit er einen eigenen History-Eintrag bekommt: der Sprung zu einem Boulder führt
 nach `/s/:sessionId`, und der Zurück-Button muss wieder im Vergleich landen), `/karte` (`GymMap` – Hallenkarte, optional mit `?session=<id>` und `&pick=1`; bewusst der einzige Screen ohne
@@ -644,6 +656,14 @@ geöffnet) schreibt über `submitFeedback` in die `feedback`-Tabelle; die öffen
 passwortgeschützt und läuft ausschließlich über die `security definer`-RPC `delete_feedback`
 (`deleteFeedback`, prüft das in `app_config` hinterlegte Passwort serverseitig) – es gibt bewusst
 keine delete-Policy auf der Tabelle. Schema/RLS siehe Migrationen `0006`/`0007`.
+
+**Dialoge während des Speicherns.** `useDialogEscape(onClose, active, closeBlocked)`: solange
+`closeBlocked` (z.B. `saving`) gilt, schließt Escape nicht; Scrim und „Abbrechen“ sperrt der Dialog selbst.
+`AddBoulderDialog` und `FeedbackDialog` zählen jedes Öffnen und verwerfen späte Antworten eines früheren.
+
+**Doku neben dieser Datei.** `docs/akzeptierte-risiken.md` – bewusst nicht behobene Punkte (dort
+streichen, wer einen doch angeht); `docs/backup.md` – Backup prüfen und `pg_dump` vor
+bedeutungsändernden Migrationen; `docs/archive/CODE_REVIEW.md` – historisch, nicht gepflegt.
 
 ## Schema-Änderungen
 

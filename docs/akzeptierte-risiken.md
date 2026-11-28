@@ -1,0 +1,43 @@
+# Akzeptierte Risiken
+
+Gepflegte Liste der Punkte, die **bewusst nicht** behoben werden – Stand Version 1.31.0 (Audit Ende
+November 2026, Belege je ID unter `audit/`). Ersetzt die Liste offener Punkte im archivierten
+`docs/archive/CODE_REVIEW.md`. Wer einen Punkt doch angeht, streicht ihn hier und nennt die Version.
+
+Die Funde der nächsten Releases („Host-Rechte“ mit DB-03/DB-15/CS-13/DB-04 und #1, „Hallenkarte“ mit den
+MAP-Funden, „Lesbarkeit & Auslieferung“ mit Kontrast, Touch-Zielen und Headern) stehen **nicht** hier:
+sie sind geplant, nicht akzeptiert.
+
+## Datenbank und Speicher
+
+| ID | Risiko | Warum akzeptiert |
+|---|---|---|
+| DB-02 | Bucket `boulder-images` ohne Größen- und Typgrenze; unreferenzierte Uploads werden nicht aufgeräumt. | Der Client verkleinert jedes Foto vor dem Upload; Missbrauch setzt eine eigene, absichtlich gebaute Anfrage voraus. Neu bewerten, wenn der Speicherverbrauch auffällt. |
+| DB-05 | Client-gesetzte Zeitstempel (`created_at` in der Zukunft) machen eine Session immun gegen das nächtliche Cleanup; sie stünde dauerhaft oben in „Laufende Sessions“. | Nur per eigener REST-Anfrage erreichbar; Folge ist eine liegen gebliebene Session, kein Datenverlust. Bei Auffälligkeit per SQL löschen. |
+| DB-06 | Keine Längengrenzen auf Texten (Namen, Feedback). | Kleine, bekannte Nutzergruppe; das UI begrenzt die Eingabe nicht, aber niemand profitiert vom Aufblähen. |
+| DB-07 | Fotos gelöschter oder geänderter Boulder bleiben über ihre öffentliche URL erreichbar. | Öffentlicher Bucket ist gewollt; die Fotos zeigen Wände, keine Personen. |
+| DB-08 | Die Edge Function löscht Storage-Objekte erst nach dem DB-Commit und ohne Wiederholung. | Schlimmstenfalls bleibt ein Foto liegen; kein Datenverlust. |
+| DB-09 | Spaltenoffene Updates (Boulder zwischen Sessions verschieben, fremde uids beim Host, hartes Teilnehmer-Löschen). | Nur über eigene Anfragen am UI vorbei erreichbar; die Community spielt auf Ehrlichkeit. |
+| DB-10 | Keine Wertebereiche für `seq`, `points`, `attempts` und Punkteregeln; Überläufe blockieren Funktionen. | Das UI erzeugt nur kleine Werte; ein Überlauf trifft nur die eigene, manipulierte Session. |
+| DB-13 | 0004 und 0007 nennen sich „idempotent“, setzen beim erneuten Lauf aber überholte Fassungen ein. | Dokumentiert: CLAUDE.md nennt je Migration, welche ältere danach nicht erneut laufen darf. |
+| DB-14 | FKs auf `auth.users` ohne `on delete`, fehlende FK-Indizes. | Anonyme Nutzer werden heute nie gelöscht; erst relevant, wenn ein Aufräumen verwaister `auth.users` kommt. |
+| DB-16 | Der Wochen-Bonus ist innerhalb einer Session vervielfachbar (`gym_boulder_id` per Anfrage leeren, denselben Karten-Boulder erneut übernehmen). | Erfordert bewusstes Ausnutzen am UI vorbei; kaum Zusatzschaden gegenüber dem bekannten Punkte-Vertrauensmodell (#2). |
+| #3 | `sessions_select using (true)`: jeder Angemeldete liest alle Sessions samt `join_code` – Beitritt ohne geteilten Code bleibt technisch möglich. | Voraussetzung für die Lobby „Laufende Sessions“. Die Folgen (Fremde steuern die Challenge) entschärft das Release „Host-Rechte“ (DB-03). |
+| – | Ein Boulder lässt sich nach Spielende noch löschen und verschiebt damit den Endstand. | Bewusst kein Sperr-Trigger auf `boulders` (Konflikt mit Cascade und Cleanup); das UI blendet Bearbeiten nach Spielende aus. |
+| – | Geht die anonyme Identität verloren (Website-Daten gelöscht, anderes Gerät), sind Host-Rechte, Teilnahmen und Karten-Marken für dieses Gerät weg. | Folge des Konzepts „keine Accounts“. Ein späterer Login per `linkIdentity` würde sie erhalten. 1.31.0 verhindert zumindest den Verlust durch einen Netzwackler beim Start (CS-06). |
+| CS-02 (Server) | Ein Ergebnis wird mit dem Grad aus dem React-State berechnet; der Server prüft ihn nicht gegen `boulders.difficulty`. | Die echte Lösung braucht eine Migration (Trigger oder RPC). Das Fenster ist klein (nur bei gleichzeitiger Grad-Änderung im Multiplikator-Modus); „Punkte neu berechnen“ heilt es. |
+
+## App und Auslieferung
+
+| ID | Risiko | Warum akzeptiert |
+|---|---|---|
+| UI-04 | Android-Zurück schließt keine Overlays, sondern verlässt die Challenge. | Bräuchte History-Einträge je Overlay; mit dem Refactor von `SessionView` neu angehen. |
+| UI-16 / MAP-29 | Dialoge ohne Fokusfalle und ohne Fokus-Rückgabe. | Escape, `aria-modal` und Scroll-Sperre sind da; ein gemeinsamer `useDialogFocus` kommt mit dem Refactor. |
+| UI-27 / MAP-11 | `SessionView` und `GymMap` sind sehr große Komponenten. | Refactor bewusst zurückgestellt; die Vorschläge stehen in `audit/3-session-ui.md` §3 und `audit/4-hallenkarte.md` §3. |
+| OPS-02 | Kein Versions-Gate: alte Bundles schreiben nach bedeutungsändernden Migrationen weiter. | Ersatz: solche Migrationen erst ausrollen, wenn die Vorversion einige Tage draußen ist (CLAUDE.md, PWA-Update). |
+| OPS-09 | Die Update-Aktivierung in einem Tab lädt alle anderen Tabs ohne Dialog-Prüfung neu. | Die PWA läuft praktisch in einem Fenster; der Fall ist selten. |
+| OPS-10 | Die `dialogOpen()`-Heuristik blockiert grob und schützt Formulare außerhalb von Dialogen nicht. | Das Update-Banner lässt den Nutzer selbst neu laden; Formulare außerhalb von Dialogen sind kurz. |
+| OPS-12 | Nur ein SVG-Icon (`any maskable`), kein PNG, kein `apple-touch-icon`. | Installation funktioniert auf den genutzten Geräten. |
+| OPS-29 | CLAUDE.md ist sehr lang (Tokenkosten je Agenten-Session). | Aufteilen nach `docs/` kostet Pflegeaufwand; bewusst später. |
+| – | Updates von react-router (6.30.6) und supabase-js stehen aus. | Die App ist von GHSA-wrjc-x8rr-h8h6 nicht betroffen (UI-35); Updates gebündelt in einem eigenen Release. |
+| MAP-42 | Der Passwortmanager bietet an, das Lageplan-Passwort zu speichern (`autoComplete="current-password"`). | Bewusst so gelassen: es pflegen wenige Personen. Neu entscheiden, sobald der Schlüssel an mehr Leute geht. |
