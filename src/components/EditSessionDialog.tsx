@@ -69,7 +69,7 @@ export default function EditSessionDialog({
   const [recomputeInfo, setRecomputeInfo] = useState<string | null>(null)
   const busy = saving || recomputing
 
-  useDialogEscape(onClose, true)
+  useDialogEscape(onClose, true, busy)
 
   const patch = (p: Partial<SessionSettingsValues>) => setValues((s) => ({ ...s, ...p }))
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { submitFeedback } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { useDialogEscape } from '../hooks/useDialogEscape'
@@ -14,10 +14,14 @@ export default function FeedbackDialog({ open, onClose }: { open: boolean; onClo
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
+  // Zählt jedes Öffnen: eine späte Antwort aus einem früheren Öffnen wird verworfen (UI-10).
+  const openRunRef = useRef(0)
 
   // Beim Öffnen Felder/Status zurücksetzen.
   useEffect(() => {
     if (!open) return
+    openRunRef.current += 1
+    setSaving(false)
     setName('')
     setMessage('')
     setError(null)
@@ -25,7 +29,8 @@ export default function FeedbackDialog({ open, onClose }: { open: boolean; onClo
   }, [open])
 
   // Escape schließt, Body-Scroll sperren – nur solange das Sheet offen ist.
-  useDialogEscape(onClose, open)
+  // Während des Sendens bleibt der Dialog offen (Scrim, Escape, „Abbrechen“ gesperrt).
+  useDialogEscape(onClose, open, saving)
 
   if (!open) return null
 
@@ -42,18 +47,19 @@ export default function FeedbackDialog({ open, onClose }: { open: boolean; onClo
     }
     setError(null)
     setSaving(true)
+    const run = openRunRef.current
     try {
       await submitFeedback({ userId, name, message })
-      setSent(true)
+      if (run === openRunRef.current) setSent(true)
     } catch (err) {
-      setError(errorMessage(err, 'Senden fehlgeschlagen.'))
+      if (run === openRunRef.current) setError(errorMessage(err, 'Senden fehlgeschlagen.'))
     } finally {
-      setSaving(false)
+      if (run === openRunRef.current) setSaving(false)
     }
   }
 
   return (
-    <div className="sheet-scrim" onClick={onClose}>
+    <div className="sheet-scrim" onClick={saving ? undefined : onClose}>
       <form
         className="sheet"
         role="dialog"
@@ -107,7 +113,12 @@ export default function FeedbackDialog({ open, onClose }: { open: boolean; onClo
             </div>
             {error && <p className="mt-3 text-sm text-bad">{error}</p>}
             <div className="mt-5 flex gap-2">
-              <button type="button" className="btn-ghost flex-1" onClick={onClose}>
+              <button
+                type="button"
+                className="btn-ghost flex-1"
+                onClick={onClose}
+                disabled={saving}
+              >
                 Abbrechen
               </button>
               <button type="submit" className="btn-primary flex-1" disabled={saving}>

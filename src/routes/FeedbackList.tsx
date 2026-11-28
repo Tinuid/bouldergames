@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listFeedback, deleteFeedback } from '../lib/api'
 import type { Feedback } from '../types'
 import FeedbackDialog from '../components/FeedbackDialog'
+import { useDialogEscape } from '../hooks/useDialogEscape'
 import { ChevronLeft, Trash } from '../components/icons'
 import { errorMessage, isWrongPasswordError } from '../lib/errors'
 
@@ -56,11 +57,13 @@ export default function FeedbackList() {
     setDeleteError(null)
   }
 
-  function closeDelete() {
+  const closeDelete = useCallback(() => {
     setPendingDelete(null)
     setKeyInput('')
     setDeleteError(null)
-  }
+  }, [])
+  // Escape schließt das Lösch-Sheet (nicht während des Löschens), Body-Scroll gesperrt (UI-14).
+  useDialogEscape(closeDelete, pendingDelete != null, deleting)
 
   async function confirmDelete() {
     if (!pendingDelete || deleting) return
@@ -154,10 +157,19 @@ export default function FeedbackList() {
       />
 
       {pendingDelete && (
-        <div className="sheet-scrim" onClick={closeDelete}>
-          <div className="sheet !max-w-sm" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-scrim" onClick={deleting ? undefined : closeDelete}>
+          <div
+            className="sheet !max-w-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-feedback-title"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="sheet-grip" />
-            <h2 className="mb-2 font-display text-[21px] font-extrabold tracking-[-0.02em]">
+            <h2
+              id="delete-feedback-title"
+              className="mb-2 font-display text-[21px] font-extrabold tracking-[-0.02em]"
+            >
               Feedback löschen?
             </h2>
             <p className="mb-4 text-sm text-muted">
@@ -189,7 +201,12 @@ export default function FeedbackList() {
             {deleteError && <p className="mb-3 text-sm text-bad">{deleteError}</p>}
 
             <div className="flex gap-2">
-              <button type="button" className="btn-ghost flex-1" onClick={closeDelete}>
+              <button
+                type="button"
+                className="btn-ghost flex-1"
+                onClick={closeDelete}
+                disabled={deleting}
+              >
                 Abbrechen
               </button>
               <button

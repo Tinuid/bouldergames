@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { boulderImageUrl } from '../lib/images'
 import type { Boulder } from '../types'
 import { useDialogEscape } from '../hooks/useDialogEscape'
@@ -40,10 +40,17 @@ export default function AddBoulderDialog({
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [resetKey, setResetKey] = useState(0)
+  // Zählt jedes Öffnen: eine Antwort aus einem früheren Öffnen wird verworfen, statt den
+  // neuen Dialog zu schließen oder mit einem alten Fehler zu füllen (UI-10).
+  const openRunRef = useRef(0)
+  const busy = saving || deleting
 
   // Beim Öffnen Felder aus dem Boulder vorbelegen (Edit) bzw. leeren (Anlegen).
   useEffect(() => {
     if (!open) return
+    openRunRef.current += 1
+    setSaving(false)
+    setDeleting(false)
     setDifficulty(boulder?.difficulty ?? null)
     setColor(boulder?.color?.trim().toLowerCase() ?? null)
     setImage(null)
@@ -55,8 +62,9 @@ export default function AddBoulderDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, boulder?.id])
 
-  // Escape schließt, Body-Scroll sperren – nur solange das Sheet offen ist.
-  useDialogEscape(onClose, open)
+  // Escape schließt, Body-Scroll sperren – nur solange das Sheet offen ist. Während des
+  // Speicherns/Löschens bleibt der Dialog offen (Scrim, Escape, „Abbrechen“ gesperrt).
+  useDialogEscape(onClose, open, busy)
 
   if (!open) return null
 
@@ -77,15 +85,16 @@ export default function AddBoulderDialog({
     }
     setError(null)
     setSaving(true)
+    const run = openRunRef.current
     try {
       await onSubmit({ difficulty, color, image, removeImage })
-      onClose()
+      if (run === openRunRef.current) onClose()
     } catch (err) {
       // Bild-Upload/Speichern fehlgeschlagen: Dialog offen lassen und Grund zeigen
       // (analog handleDelete), statt den Fehler stumm zu schlucken.
-      setError(errorMessage(err, 'Speichern fehlgeschlagen.'))
+      if (run === openRunRef.current) setError(errorMessage(err, 'Speichern fehlgeschlagen.'))
     } finally {
-      setSaving(false)
+      if (run === openRunRef.current) setSaving(false)
     }
   }
 
@@ -96,18 +105,19 @@ export default function AddBoulderDialog({
     )
     if (!confirmed) return
     setDeleting(true)
+    const run = openRunRef.current
     try {
       await onDelete()
-      onClose()
+      if (run === openRunRef.current) onClose()
     } catch (err) {
-      setError(errorMessage(err, 'Löschen fehlgeschlagen.'))
+      if (run === openRunRef.current) setError(errorMessage(err, 'Löschen fehlgeschlagen.'))
     } finally {
-      setDeleting(false)
+      if (run === openRunRef.current) setDeleting(false)
     }
   }
 
   return (
-    <div className="sheet-scrim" onClick={onClose}>
+    <div className="sheet-scrim" onClick={busy ? undefined : onClose}>
       <form
         className="sheet"
         role="dialog"
@@ -158,7 +168,7 @@ export default function AddBoulderDialog({
         {error && <p className="mt-3 text-sm text-bad">{error}</p>}
 
         <div className="mt-[22px] grid grid-cols-[1fr_1.35fr] gap-2.5">
-          <button type="button" className="btn-ghost" onClick={onClose}>
+          <button type="button" className="btn-ghost" onClick={onClose} disabled={busy}>
             Abbrechen
           </button>
           <button type="submit" className="btn-primary" disabled={saving}>
