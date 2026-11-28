@@ -51,6 +51,7 @@ import AddBoulderDialog from '../components/AddBoulderDialog'
 import ShareSession from '../components/ShareSession'
 import EditSessionDialog from '../components/EditSessionDialog'
 import ReorderBouldersDialog from '../components/ReorderBouldersDialog'
+import SessionJoinForm from '../components/SessionJoinForm'
 
 export default function SessionView() {
   const { sessionId } = useParams()
@@ -73,8 +74,6 @@ export default function SessionView() {
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingBoulder, setEditingBoulder] = useState<Boulder | null>(null)
-  const [joinName, setJoinName] = useState('')
-  const [joining, setJoining] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [addSourceOpen, setAddSourceOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -365,42 +364,18 @@ export default function SessionView() {
 
   // Noch nicht beigetreten (z.B. über geteilten Link geöffnet) oder verlassen -> Name abfragen.
   if (!myParticipant) {
-    // Wer schon einmal dabei war, bekommt seinen alten Namen vorgeschlagen.
-    const nameValue = joinName || (myFormerParticipant?.display_name ?? '')
-    async function doJoin(e: React.FormEvent) {
-      e.preventDefault()
-      if (!userId || !nameValue.trim() || joining) return
-      setJoining(true)
-      try {
-        await joinSession(session!.id, userId, nameValue)
-        refresh()
-      } finally {
-        setJoining(false)
-      }
-    }
+    const sessionIdForJoin = session.id
     return (
-      <div className="animate-screen-in mx-auto flex min-h-full max-w-md flex-col justify-center gap-4 p-6">
-        <h1 className="font-display text-[34px] font-extrabold tracking-[-0.025em]">
-          {session.name}
-        </h1>
-        <p className="text-muted">
-          {myFormerParticipant
-            ? 'Du hast diese Challenge verlassen. Tritt wieder bei – deine Ergebnisse sind noch da.'
-            : 'Tritt der Challenge bei, um mitzumachen.'}
-        </p>
-        <form className="flex flex-col gap-3" onSubmit={doJoin}>
-          <input
-            className="input"
-            placeholder="Dein Name"
-            value={nameValue}
-            onChange={(e) => setJoinName(e.target.value)}
-            autoFocus
-          />
-          <button className="btn-primary" disabled={joining}>
-            {joining ? 'Trete bei …' : myFormerParticipant ? 'Wieder beitreten' : 'Beitreten'}
-          </button>
-        </form>
-      </div>
+      <SessionJoinForm
+        key={session.id}
+        sessionName={session.name}
+        formerName={myFormerParticipant?.display_name ?? null}
+        onJoin={async (name) => {
+          if (!userId) throw new Error('Nicht angemeldet – bitte die App neu laden.')
+          await joinSession(sessionIdForJoin, userId, name)
+          refresh()
+        }}
+      />
     )
   }
 
