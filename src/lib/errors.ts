@@ -83,6 +83,9 @@ const TRANSLATED: Record<string, string> = {
   '23514': 'Dieser Wert ist nicht erlaubt – bitte die App neu laden und erneut versuchen.',
 }
 
+// Englische Rechte-Meldungen von Postgres/PostgREST (RLS, fehlendes GRANT).
+const RLS_MESSAGE = /row-level security|permission denied|insufficient privilege/i
+
 export const NETWORK_ERROR_TEXT = 'Keine Verbindung – bitte Netz prüfen und erneut versuchen.'
 
 /**
@@ -97,6 +100,9 @@ export function errorMessage(err: unknown, fallback: string): string {
   const message = messageOf(err)
   if (code != null && code !== '') {
     if (PASS_THROUGH.has(code) && message) return message
+    // 42501 kommt auch aus den eigenen RPCs mit deutschem Text („Nur der Host …“, 0022/0023/
+    // 0025) – den durchreichen; nur die englischen RLS-/Rechte-Meldungen übersetzen.
+    if (code === '42501' && message && !RLS_MESSAGE.test(message)) return message
     return TRANSLATED[code] ?? fallback
   }
   // Eigene Fehler (`new Error('…')` in App-Code) haben den Namen 'Error'. Unterklassen wie

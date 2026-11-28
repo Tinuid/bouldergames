@@ -82,6 +82,13 @@ describe('errorMessage', () => {
     expect(
       errorMessage(toError(pg('42501', 'new row violates row-level security policy')), FB),
     ).toBe('Dafür fehlt die Berechtigung.')
+    expect(errorMessage(toError(pg('42501', 'permission denied for table sessions')), FB)).toBe(
+      'Dafür fehlt die Berechtigung.',
+    )
+    // Eigene RPC-Texte mit 42501 (0022/0023/0025) bleiben stehen.
+    expect(
+      errorMessage(toError(pg('42501', 'Nur der Host darf die Punkte neu berechnen.')), FB),
+    ).toBe('Nur der Host darf die Punkte neu berechnen.')
     expect(errorMessage(toError(pg('22P02', 'invalid input syntax for type uuid')), FB)).toMatch(
       /^Ungültiger Wert/,
     )
