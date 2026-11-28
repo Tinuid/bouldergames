@@ -367,6 +367,17 @@ Rejoin), beim Zurückkehren in die App (`visibilitychange`), bei `online` und `p
 geladen (gedrosselt auf 2 s), weil Realtime verpasste Ereignisse nicht nachliefert. Fehler beim
 Nachladen im Hintergrund werden still verworfen – der Fehlerbildschirm gilt nur fürs erste Laden.
 
+**Ergebnis-Eingabe speichert seriell (seit 1.31.0).** `ResultEditor.onSave` gibt ein Promise zurück;
+`handleSaveResult` in `SessionView` zeigt den Toast und wirft danach weiter. Jeder Editor hat eine
+`createSaveQueue` (`src/lib/saveQueue.ts`, rein und getestet): höchstens ein Upsert gleichzeitig, was
+währenddessen getippt wird, geht danach als **ein** Request mit dem zuletzt gewünschten Stand raus.
+Solange die Queue arbeitet, ruht der Abgleich mit den Props (ein Nachladen dazwischen setzte sonst schnelle
+Taps zurück); nach Erfolg bleibt der lokale Stand stehen, bis das Nachladen den gespeicherten bringt.
+Scheitert ein Request, verfällt der gemerkte Stand und der Editor springt auf `result` aus der DB zurück.
+Die Übergänge (Flash/Top tippen, ±Versuch) liegen als reine Funktionen in `src/lib/resultInput.ts`.
+Zurücknehmen eines Tops: mit sichtbarem Versuchszähler bleiben die Fehlversuche stehen (offen → Top → Top
+= 1 Fehlversuch, bewusst, über „−“ korrigierbar); ohne Zähler (`!countsAttempts`) führt es immer auf `open`.
+
 **Punkte neu berechnen in einem Aufruf.** Ändert der Host die Punkteregeln, rechnet
 `recomputeSessionResults` (`api.ts`) die Punkte weiter client-seitig mit `computePoints`, schreibt sie
 aber über die RPC `set_result_points` (Migration `0022`) in **einer** Anweisung – nur die Spalte

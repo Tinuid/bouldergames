@@ -1,5 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { computePoints, countsAttempts, normalizeResult } from '../lib/scoring'
+import {
+  addMiss as nextAddMiss,
+  missesOf,
+  removeMiss as nextRemoveMiss,
+  tapStatus,
+  type ResultInput,
+} from '../lib/resultInput'
+import { createSaveQueue, type SaveQueue } from '../lib/saveQueue'
 import { gameModeInfo } from '../lib/gameModes'
 import type { Result, ResultStatus, ScoringConfig } from '../types'
 import { Bolt, Check, Minus, Plus } from './icons'
@@ -28,13 +36,6 @@ const OPTIONS: {
   { status: 'top', label: 'Top', icon: <Check />, activeCls: 'border-ok bg-ok text-white' },
 ]
 
-// Fehlversuche aus dem gespeicherten Ergebnis: `attempts` sind die GESAMTversuche
-// inklusive des erfolgreichen Zugs, ein Flash hat definitionsgemäß keinen Fehlversuch.
-function missesOf(status: ResultStatus, attempts: number): number {
-  if (status === 'flash' || status === 'open') return 0
-  return status === 'top' ? Math.max(0, attempts - 1) : Math.max(0, attempts)
-}
-
 export default function ResultEditor({
   result,
   scoring,
@@ -51,7 +52,9 @@ export default function ResultEditor({
   difficulty?: number | null
   // Boulder der Woche ⇒ die Punkte-Vorschau zählt doppelt (wie beim Speichern).
   weekBonus?: boolean
-  onSave: (status: ResultStatus, attempts: number) => void
+  // Speichert den Stand. Muss bei einem Fehler ablehnen – dann springt der Editor auf den
+  // Stand aus der Datenbank (`result`) zurück.
+  onSave: (status: ResultStatus, attempts: number) => Promise<void>
   // Kompakte Variante für Fremd-Zeilen (Ergebnis für andere eintragen): Name links,
   // platzsparende Icon-Buttons rechts, ohne Punkte-Vorschau.
   label?: string
@@ -63,46 +66,72 @@ export default function ResultEditor({
   const [status, setStatus] = useState<ResultStatus>(result?.status ?? 'open')
   const [attempts, setAttempts] = useState<number>(result?.attempts ?? 1)
 
-  // Mit Realtime-Updates synchronisieren (z.B. Host-Korrektur, anderes Gerät).
+  // Aktuelle Props für die Queue-Callbacks (die Queue lebt so lange wie der Editor).
+  const onSaveRef = useRef(onSave)
+  const resultRef = useRef(result)
   useEffect(() => {
+    onSaveRef.current = onSave
+    resultRef.current = result
+  })
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  // Höchstens ein Speichern gleichzeitig, danach nur der zuletzt gewünschte Stand (UI-01,
+  // CS-05). Scheitert es, zurück auf den Stand aus der Datenbank (CS-04). Wird der Editor
+  // währenddessen ausgehängt (z.B. „Erledigte ausblenden“), läuft das Speichern trotzdem zu
+  // Ende – nur der State wird nicht mehr gesetzt.
+  const queueRef = useRef<SaveQueue<ResultInput> | null>(null)
+  if (queueRef.current == null) {
+    queueRef.current = createSaveQueue<ResultInput>(
+      (v) => onSaveRef.current(v.status, v.attempts),
+      (settled) => {
+        if (settled.ok || !mountedRef.current) return
+        // Nach Erfolg bleibt der lokale Stand stehen: die Props können noch den Stand vor dem
+        // Speichern zeigen; das Nachladen danach bringt den gespeicherten und synchronisiert.
+        setStatus(resultRef.current?.status ?? 'open')
+        setAttempts(resultRef.current?.attempts ?? 1)
+      },
+    )
+  }
+  const queue = queueRef.current
+
+  // Mit Realtime-Updates synchronisieren (z.B. Host-Korrektur, anderes Gerät) – aber nicht,
+  // solange eigene Speicherungen laufen: ein Nachladen dazwischen zeigte einen Zwischenstand
+  // und setzte schnelle Taps zurück.
+  useEffect(() => {
+    if (queue.busy) return
     setStatus(result?.status ?? 'open')
     setAttempts(result?.attempts ?? 1)
-  }, [result?.id, result?.status, result?.attempts])
+  }, [queue, result?.id, result?.status, result?.attempts])
 
-  function apply(nextStatus: ResultStatus, nextAttempts: number) {
-    const norm = normalizeResult(nextStatus, nextAttempts)
+  function apply(next: ResultInput) {
+    const norm = normalizeResult(next.status, next.attempts)
     setStatus(norm.status)
     setAttempts(norm.attempts)
-    onSave(norm.status, norm.attempts)
+    queue.push(norm)
   }
 
   const misses = missesOf(status, attempts)
+  // Kosten Fehlversuche keine Punkte (oder „Nur Flash“), gibt es nichts zu zählen –
+  // dann fällt der Knopf weg.
+  const showCounter = countsAttempts(scoring)
 
   function selectStatus(s: 'flash' | 'top') {
-    // Toggle: nochmaliges Tippen nimmt den Erfolg zurück. Die gezählten Fehlversuche
-    // bleiben dabei stehen – sonst wäre ein Fehlgriff auf "Top" nicht zu korrigieren.
-    if (s === status) {
-      apply(misses > 0 ? 'fail' : 'open', misses)
-    } else if (s === 'flash') {
-      apply('flash', 1)
-    } else {
-      // Die bereits gezählten Fehlversuche bleiben stehen, der erfolgreiche Zug kommt dazu.
-      // Ein Top hat mindestens 1 Fehlversuch (0 Fehlversuche wäre ein Flash) ⇒ attempts ≥ 2.
-      apply('top', Math.max(2, misses + 1))
-    }
+    // Toggle-Regeln siehe tapStatus (lib/resultInput.ts).
+    apply(tapStatus({ status, attempts }, s, showCounter))
   }
 
   function addMiss() {
-    if (status === 'top') apply('top', attempts + 1)
-    // Ein Flash verträgt keinen Fehlversuch – der Zähler löst ihn auf.
-    else if (status === 'flash') apply('fail', 1)
-    else apply('fail', misses + 1)
+    apply(nextAddMiss({ status, attempts }))
   }
 
   function removeMiss() {
-    if (status === 'top') apply('top', Math.max(2, attempts - 1))
-    else if (misses <= 1) apply('open', 0)
-    else apply('fail', misses - 1)
+    apply(nextRemoveMiss({ status, attempts }))
   }
 
   // Ein Versuch pro Boulder („Nur Flash“): nur Flash oder Nope, kein Top, kein Zähler.
@@ -113,22 +142,18 @@ export default function ResultEditor({
   const nopeActive = status === 'top' || status === 'fail'
   // Nach der Wahl bleibt nur der gewählte Knopf (volle Breite, mit Punkten); Antippen setzt
   // den Boulder zurück auf offen, dann sind wieder beide Knöpfe da.
-  const chosen: 'flash' | 'nope' | null =
-    status === 'flash' ? 'flash' : nopeActive ? 'nope' : null
+  const chosen: 'flash' | 'nope' | null = status === 'flash' ? 'flash' : nopeActive ? 'nope' : null
 
   function selectSingle(s: 'flash' | 'nope') {
-    if (s === 'flash') apply('flash', 1)
-    else apply('fail', 1)
+    if (s === 'flash') apply({ status: 'flash', attempts: 1 })
+    else apply({ status: 'fail', attempts: 1 })
   }
 
   function resetSingle() {
-    apply('open', 0)
+    apply({ status: 'open', attempts: 0 })
   }
 
   const preview = computePoints(status, attempts, scoring, difficulty, weekBonus)
-  // Kosten Fehlversuche keine Punkte (oder „Nur Flash“), gibt es nichts zu zählen –
-  // dann fällt der Knopf weg.
-  const showCounter = countsAttempts(scoring)
   // „Nur Flash“: ein Top bleibt für die Statistik eintragbar, zählt aber 0.
   const topDoesNotCount = !gameModeInfo(scoring.gameMode).scoresTop && status === 'top'
   // Ein Top braucht seinen einen Fehlversuch; darunter geht der Zähler nicht.

@@ -403,8 +403,8 @@ export default function SessionView() {
       refresh()
     } catch (err) {
       console.error('Ergebnis speichern fehlgeschlagen', err)
-      // Nutzer informieren (z.B. schlechtes WLAN in der Halle) und den optimistischen
-      // Editor-Stand via refresh() auf den echten DB-Wert zurücksetzen.
+      // Nutzer informieren (z.B. schlechtes WLAN in der Halle). Den Editor setzt der Fehler
+      // selbst zurück (er wird unten weitergeworfen); refresh() holt den echten DB-Stand.
       const reason = errorMessage(err, '')
       setSaveError(
         isSessionEndedError(err)
@@ -414,6 +414,7 @@ export default function SessionView() {
             : 'Ergebnis konnte nicht gespeichert werden – bitte erneut versuchen.',
       )
       refresh()
+      throw err
     }
   }
 

@@ -29,7 +29,7 @@ export default function BoulderCard({
   boulder: Boulder
   myResult: Result | undefined
   scoring: ScoringConfig
-  onSaveResult: (status: ResultStatus, attempts: number) => void
+  onSaveResult: (status: ResultStatus, attempts: number) => Promise<void>
   // Öffnet den Bearbeiten-Dialog. Jeder Teilnehmer darf Boulder bearbeiten (RLS, Migration 0009),
   // daher reicht SessionView dies stets durch.
   onEdit?: () => void
@@ -55,7 +55,7 @@ export default function BoulderCard({
   resultsByParticipant?: Map<string, Result>
   myParticipantId?: string
   showOthers?: boolean
-  onSaveResultFor?: (participantId: string, status: ResultStatus, attempts: number) => void
+  onSaveResultFor?: (participantId: string, status: ResultStatus, attempts: number) => Promise<void>
   // Eingabe gesperrt (z.B. Challenge beendet) – Ergebnisse werden nur angezeigt.
   lockedReason?: string
 }) {
