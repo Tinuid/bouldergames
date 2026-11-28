@@ -30,10 +30,12 @@ export default function Leaderboard({
       ),
     [rows, currentUserId],
   )
+  // Nur am Score hängen, nicht an der Objekt-Identität (siehe LeaderboardSummary, UI-21).
+  const myScore = myRow?.score ?? null
   const prevScore = useRef<number | null>(null)
   const [bump, setBump] = useState(false)
   useEffect(() => {
-    const score = myRow?.score ?? null
+    const score = myScore
     if (prevScore.current !== null && score !== null && score !== prevScore.current) {
       setBump(true)
       const t = setTimeout(() => setBump(false), 650)
@@ -41,7 +43,7 @@ export default function Leaderboard({
       return () => clearTimeout(t)
     }
     prevScore.current = score
-  }, [myRow])
+  }, [myScore])
 
   return (
     <div className="card !p-1.5">

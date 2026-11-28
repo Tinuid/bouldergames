@@ -24,10 +24,14 @@ export default function LeaderboardSummary({
   )
 
   // Kurzer Puls, wenn sich die eigene Punktzahl ändert (wie zuvor in der Liste).
+  // Nur am Score hängen, nicht an der Objekt-Identität: ein zweites Nachladen mit gleichem
+  // Score liefert ein neues `me` – der Cleanup löschte sonst den Timer und `bump` bliebe
+  // hängen (UI-21).
+  const myScore = me?.score ?? null
   const prevScore = useRef<number | null>(null)
   const [bump, setBump] = useState(false)
   useEffect(() => {
-    const score = me?.score ?? null
+    const score = myScore
     if (prevScore.current !== null && score !== null && score !== prevScore.current) {
       setBump(true)
       const t = setTimeout(() => setBump(false), 650)
@@ -35,7 +39,7 @@ export default function LeaderboardSummary({
       return () => clearTimeout(t)
     }
     prevScore.current = score
-  }, [me])
+  }, [myScore])
 
   const iAmLeader = me != null && leader != null && me.participant.id === leader.participant.id
 
