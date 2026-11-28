@@ -9,7 +9,19 @@ import prettier from 'eslint-config-prettier'
 // Dep-Fehler wie #10 künftig automatisch auffallen. Prettier-Config zuletzt, um
 // stil-bezogene Regeln abzuschalten (Formatierung macht Prettier).
 export default tseslint.config(
-  { ignores: ['dist', 'dev-dist', 'node_modules', 'coverage'] },
+  {
+    ignores: [
+      'dist',
+      'dev-dist',
+      '**/dist',
+      '**/dev-dist',
+      'node_modules',
+      'coverage',
+      // Parallele Agenten-Worktrees und installierte Skills gehören nicht zu diesem Checkout.
+      '.claude/**',
+      '.agents/**',
+    ],
+  },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

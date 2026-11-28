@@ -1,0 +1,21 @@
+# Qualitäts-Gate: Lint (ohne Warnungen), Typecheck, Tests und Production-Build.
+# Läuft auf jedem Push (jeder Branch) und auf Pull Requests.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run ci
+      # Ohne .env: der Supabase-Client startet mit Platzhaltern (siehe src/lib/supabase.ts).
+      - run: npm run build

@@ -19,6 +19,8 @@ Thumbs.db
 .agents/skills/
 .claude/skills/
 .claude/settings.local.json
+# Parallele Worktrees der Agenten-Sessions.
+.claude/worktrees/
 
 # Logs
 npm-debug.log*

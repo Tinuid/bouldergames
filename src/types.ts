@@ -18,7 +18,10 @@ export type PenaltyMode = 'top_floor' | 'strict' | 'misses'
 //  'standard'   – Flash, Top und Fehlversuche wie gewohnt.
 //  'flash_only' – „Nur Flash“: nur ein Flash bringt Punkte, alles andere zählt 0.
 // Anzeige-Texte und Reihenfolge liegen in src/lib/gameModes.ts.
-export type GameMode = 'standard' | 'flash_only'
+// Laufzeit-Liste aller Werte – der Drift-Test (schemaDrift.test.ts) vergleicht sie mit dem
+// CHECK sessions_game_mode_check. Ein neuer Modus kommt hier UND per Migration dazu.
+export const GAME_MODE_VALUES = ['standard', 'flash_only'] as const
+export type GameMode = (typeof GAME_MODE_VALUES)[number]
 
 export interface ScoringConfig {
   mode: ScoringMode

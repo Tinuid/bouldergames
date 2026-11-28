@@ -3,6 +3,9 @@
   "private": true,
   "version": "1.30.3",
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -10,6 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "ci": "eslint . --max-warnings 0 && tsc --noEmit && vitest run",
     "format": "prettier --write ."
   },
   "dependencies": {

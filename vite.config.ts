@@ -37,7 +37,10 @@ export default defineConfig({
     }),
   ],
   test: {
-    environment: 'jsdom',
+    // Nur die eigenen Tests – sonst liefen Tests paralleler Worktrees unter .claude/ mit.
+    include: ['src/**/*.test.ts'],
+    // Reine Logik-Tests: kein DOM nötig. Wer localStorage braucht, stubbt es (vi.stubGlobal).
+    environment: 'node',
     globals: true,
   },
 })
