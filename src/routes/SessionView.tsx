@@ -440,24 +440,34 @@ export default function SessionView() {
   }
 
   async function handleSubmitBoulder(values: BoulderFormValues) {
-    if (!userId) return
+    if (!userId) throw new Error('Nicht angemeldet – bitte die App neu laden.')
     const { difficulty, color, image, removeImage } = values
-    if (editingBoulder) {
-      // Bearbeiten: Bild ggf. ersetzen/entfernen, sonst vorhandenes behalten.
-      let imagePath = editingBoulder.image_path
-      if (image) {
-        imagePath = await uploadBoulderImage(image, userId)
-        await deleteBoulderImage(editingBoulder.image_path) // altes Bild best-effort aufräumen
-      } else if (removeImage) {
-        imagePath = null
-        await deleteBoulderImage(editingBoulder.image_path)
+    // Reihenfolge (UI-11, CS-12): erst das neue Foto hochladen, dann den Boulder schreiben, erst
+    // danach das alte Foto löschen. Scheitert das Schreiben, wird das neue Foto wieder entfernt
+    // – sonst zeigte der Boulder auf ein gelöschtes Bild, und das neue läge verwaist im Bucket.
+    const uploaded = image ? await uploadBoulderImage(image, userId) : null
+    try {
+      if (editingBoulder) {
+        // Bearbeiten: Bild ggf. ersetzen/entfernen, sonst vorhandenes behalten.
+        const oldPath = editingBoulder.image_path
+        const imagePath = uploaded ?? (removeImage ? null : oldPath)
+        // Im Multiplikator-Modus rechnet ein DB-Trigger die Punkte bei Grad-Änderung neu.
+        await updateBoulder({ boulderId: editingBoulder.id, difficulty, color, imagePath })
+        // Altes Bild best-effort aufräumen (fremde Fotos lässt die Storage-Policy stehen).
+        if (oldPath && oldPath !== imagePath) await deleteBoulderImage(oldPath)
+      } else {
+        // Anlegen: Bild zuerst hochladen (verkleinert), damit der Pfad direkt am Boulder hängt.
+        await addBoulder({
+          sessionId: session!.id,
+          userId,
+          difficulty,
+          color,
+          imagePath: uploaded,
+        })
       }
-      // Im Multiplikator-Modus rechnet ein DB-Trigger die Punkte bei Grad-Änderung neu.
-      await updateBoulder({ boulderId: editingBoulder.id, difficulty, color, imagePath })
-    } else {
-      // Anlegen: Bild zuerst hochladen (verkleinert), damit der Pfad direkt am Boulder hängt.
-      const imagePath = image ? await uploadBoulderImage(image, userId) : null
-      await addBoulder({ sessionId: session!.id, userId, difficulty, color, imagePath })
+    } catch (err) {
+      await deleteBoulderImage(uploaded)
+      throw err
     }
     refresh()
   }
