@@ -21,7 +21,6 @@ import {
   clearGymTick,
   deleteGymBoulder,
   getSessionById,
-  isWrongPasswordError,
   listBoulders,
   moveGymBoulder,
   setGymBoulderFeatured,
@@ -43,6 +42,7 @@ import AdminUnlockSheet from '../components/lageplan/AdminUnlockSheet'
 import SessionPickerSheet from '../components/lageplan/SessionPickerSheet'
 import { Check, ChevronLeft, Crosshair, More, Plus, X } from '../components/icons'
 import type { GymBoulder, GymTickState } from '../types'
+import { errorMessage, isWrongPasswordError } from '../lib/errors'
 
 // Browsen oder Boulder für eine Challenge einsammeln. Der Bearbeitungsmodus hängt
 // bewusst separat an adminKey – man kann auch beim Pflegen etwas auswählen.
@@ -51,6 +51,10 @@ type MapMode = 'browse' | 'select'
 // Zusätzliche Trefferfläche um einen Punkt, in Bildschirm-Pixeln. Auf einem
 // Touchscreen ist exakte Kreisgeometrie zu streng.
 const TAP_SLOP_PX = 10
+
+// Speichern im Bearbeiten-Dialog ohne gültigen Schlüssel (Passwort abgelehnt bzw. inzwischen
+// geändert): der Dialog bleibt offen, darüber öffnet sich das Entsperren (MAP-39).
+const RELOCK_TEXT = 'Bitte das Lageplan-Passwort erneut eingeben und dann noch einmal speichern.'
 
 // Stabile leere Menge: sonst bekäme die memoisierte Punktebene bei jedem Rendern
 // eine neue Referenz und würde unnötig neu zeichnen.
@@ -136,9 +140,7 @@ export default function GymMap() {
         if (session) setContextSession({ id: session.id, name: session.name })
         setHighlightIds(
           new Set(
-            sessionBoulders
-              .map((b) => b.gym_boulder_id)
-              .filter((id): id is string => id != null),
+            sessionBoulders.map((b) => b.gym_boulder_id).filter((id): id is string => id != null),
           ),
         )
       })
@@ -235,8 +237,7 @@ export default function GymMap() {
           dimmed: !matchesFilter(filter, b, tick),
           // Aus einer Challenge geöffnet: alles, was nicht dazugehört, tritt zurück.
           // Nur im Browse-Modus – beim Auswählen sucht man ja gerade die anderen.
-          faded:
-            mode === 'browse' && highlightIds.size > 0 && !highlightIds.has(b.id),
+          faded: mode === 'browse' && highlightIds.size > 0 && !highlightIds.has(b.id),
           aria: [
             `Grad ${difficultyLabel(b.difficulty)}`,
             b.color,
@@ -275,7 +276,6 @@ export default function GymMap() {
       } = stateRef.current
       const { zoomQ, fitScale } = panZoomRef.current
 
-
       // Verschieben ist scharfgeschaltet: der nächste Tipp ist die neue Position.
       // Bewusst kein Ziehen am Punkt – das wäre nicht vom Verschieben der Karte
       // zu unterscheiden.
@@ -286,7 +286,7 @@ export default function GymMap() {
           .then(refresh)
           .catch((err) => {
             if (isWrongPasswordError(err)) setAdminKey(null)
-            setSaveError(err instanceof Error ? err.message : 'Verschieben fehlgeschlagen.')
+            setSaveError(errorMessage(err, 'Verschieben fehlgeschlagen.'))
             refresh()
           })
         return
@@ -417,7 +417,7 @@ export default function GymMap() {
         delete next[id]
         return next
       })
-      setSaveError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.')
+      setSaveError(errorMessage(err, 'Speichern fehlgeschlagen.'))
       refresh()
     }
   }
@@ -474,7 +474,9 @@ export default function GymMap() {
 
   async function handleUnlock(key: string) {
     if (planOutdated) {
-      throw new Error('Die Karte wird gerade auf den neuen Lageplan umgestellt – Bearbeiten ist kurz gesperrt.')
+      throw new Error(
+        'Die Karte wird gerade auf den neuen Lageplan umgestellt – Bearbeiten ist kurz gesperrt.',
+      )
     }
     await verifyGymAdminKey(key)
     setAdminKey(key)
@@ -482,10 +484,16 @@ export default function GymMap() {
   }
 
   async function handleDialogSubmit(values: MapBoulderFormValues) {
-    if (!adminKey || !gym || !userId) return
+    // Nicht still zurückkehren: der Dialog schlösse sonst und verwürfe die Eingaben (MAP-39).
+    // Ohne Schlüssel (Passwort abgelehnt) bleibt er offen und sagt, was zu tun ist.
+    if (!adminKey) {
+      setUnlockOpen(true)
+      throw new Error(RELOCK_TEXT)
+    }
+    if (!gym || !userId) throw new Error('Die Halle ist noch nicht geladen – bitte kurz warten.')
     const target = editing
     const position = target ? { x: target.x, y: target.y } : placeAt
-    if (!position) return
+    if (!position) throw new Error('Keine Position gewählt – bitte erneut setzen.')
 
     try {
       let imagePath = target?.image_path ?? null
@@ -521,7 +529,11 @@ export default function GymMap() {
       setEditing(null)
       refresh()
     } catch (err) {
-      if (isWrongPasswordError(err)) setAdminKey(null)
+      if (isWrongPasswordError(err)) {
+        setAdminKey(null)
+        setUnlockOpen(true)
+        throw new Error(RELOCK_TEXT)
+      }
       throw err
     }
   }
@@ -549,8 +561,7 @@ export default function GymMap() {
       // position: fixed bezieht sich auf den Viewport und ignoriert das
       // Safe-Area-Padding, das body in index.css trägt – hier also selbst setzen.
       style={{
-        padding:
-          'env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)',
+        padding: 'env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)',
       }}
     >
       <header className="flex touch-manipulation items-center justify-between gap-2 px-4 py-3">
@@ -697,7 +708,7 @@ export default function GymMap() {
                     .then(refresh)
                     .catch((err) => {
                       if (isWrongPasswordError(err)) setAdminKey(null)
-                      setSaveError(err instanceof Error ? err.message : 'Verschieben fehlgeschlagen.')
+                      setSaveError(errorMessage(err, 'Verschieben fehlgeschlagen.'))
                       refresh()
                     })
                   return
@@ -807,7 +818,11 @@ export default function GymMap() {
                     type="button"
                     className="rounded-btn bg-accent px-3 py-2 text-[13px] font-bold text-accent-ink disabled:opacity-40"
                     disabled={selectedIds.size === 0}
-                    onClick={() => addToSession(contextSession).catch((err) => setSaveError(String(err)))}
+                    onClick={() =>
+                      addToSession(contextSession).catch((err) =>
+                        setSaveError(errorMessage(err, 'Hinzufügen fehlgeschlagen.')),
+                      )
+                    }
                   >
                     Hinzufügen
                   </button>
@@ -918,12 +933,6 @@ export default function GymMap() {
         onClose={() => setPickerOpen(false)}
       />
 
-      <AdminUnlockSheet
-        open={unlockOpen}
-        onUnlock={handleUnlock}
-        onClose={() => setUnlockOpen(false)}
-      />
-
       <MapBoulderDialog
         open={dialogOpen}
         boulder={editing}
@@ -954,6 +963,14 @@ export default function GymMap() {
           setPlaceAt(null)
           setEditing(null)
         }}
+      />
+
+      {/* Nach dem Bearbeiten-Dialog, damit es beim erneuten Entsperren aus dem Dialog heraus
+          obenauf liegt (MAP-39). */}
+      <AdminUnlockSheet
+        open={unlockOpen}
+        onUnlock={handleUnlock}
+        onClose={() => setUnlockOpen(false)}
       />
     </div>
   )

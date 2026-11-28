@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useDialogEscape } from '../../hooks/useDialogEscape'
+import { errorMessage } from '../../lib/errors'
 
 /**
  * Passwort-Abfrage für den Bearbeitungsmodus der Karte.
@@ -44,7 +45,7 @@ export default function AdminUnlockSheet({
     try {
       await onUnlock(key.trim())
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Prüfung fehlgeschlagen.')
+      setError(errorMessage(err, 'Prüfung fehlgeschlagen.'))
     } finally {
       setBusy(false)
     }

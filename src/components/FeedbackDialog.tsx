@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { submitFeedback } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { useDialogEscape } from '../hooks/useDialogEscape'
+import { errorMessage } from '../lib/errors'
 
 // Dialog zum Abschicken von freiem Feedback (Name + Text). Wird über den
 // Floating-Button auf der Startseite geöffnet. Schreibt in die feedback-Tabelle
@@ -45,7 +46,7 @@ export default function FeedbackDialog({ open, onClose }: { open: boolean; onClo
       await submitFeedback({ userId, name, message })
       setSent(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Senden fehlgeschlagen.')
+      setError(errorMessage(err, 'Senden fehlgeschlagen.'))
     } finally {
       setSaving(false)
     }

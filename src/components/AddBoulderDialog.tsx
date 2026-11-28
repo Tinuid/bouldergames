@@ -3,6 +3,7 @@ import { boulderImageUrl } from '../lib/images'
 import type { Boulder } from '../types'
 import { useDialogEscape } from '../hooks/useDialogEscape'
 import { ColorPicker, DifficultyPicker, PhotoField } from './BoulderPickers'
+import { errorMessage } from '../lib/errors'
 
 export interface BoulderFormValues {
   difficulty: number | null
@@ -82,7 +83,7 @@ export default function AddBoulderDialog({
     } catch (err) {
       // Bild-Upload/Speichern fehlgeschlagen: Dialog offen lassen und Grund zeigen
       // (analog handleDelete), statt den Fehler stumm zu schlucken.
-      setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.')
+      setError(errorMessage(err, 'Speichern fehlgeschlagen.'))
     } finally {
       setSaving(false)
     }
@@ -99,7 +100,7 @@ export default function AddBoulderDialog({
       await onDelete()
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Löschen fehlgeschlagen.')
+      setError(errorMessage(err, 'Löschen fehlgeschlagen.'))
     } finally {
       setDeleting(false)
     }
@@ -125,7 +126,11 @@ export default function AddBoulderDialog({
             {requireDifficulty ? '(Pflicht – Punkte-Faktor)' : '(optional)'}
           </span>
         </div>
-        <DifficultyPicker value={difficulty} onChange={setDifficulty} required={requireDifficulty} />
+        <DifficultyPicker
+          value={difficulty}
+          onChange={setDifficulty}
+          required={requireDifficulty}
+        />
 
         <div className="mb-[11px] mt-[18px] font-display text-[13px] font-semibold text-muted">
           Farbe

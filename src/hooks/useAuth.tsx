@@ -1,10 +1,19 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { ensureAnonymousSession } from '../lib/supabase'
+import { errorMessage } from '../lib/errors'
 
 interface AuthState {
   userId: string | null
   loading: boolean
   error: string | null
+}
+
+// Anzeigetext für einen gescheiterten Auth-Bootstrap. Auth-Fehler tragen einen sprechenden
+// Code (z.B. anonymous_provider_disabled) – der hilft beim Einrichten, darum hängt er am Text.
+function authErrorText(err: unknown): string {
+  const code = (err as { code?: unknown } | null)?.code
+  const suffix = typeof code === 'string' && code ? ` (${code})` : ''
+  return errorMessage(err, `Anmeldung fehlgeschlagen${suffix}.`)
 }
 
 const AuthContext = createContext<AuthState>({ userId: null, loading: true, error: null })
@@ -23,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setState({
             userId: null,
             loading: false,
-            error: err instanceof Error ? err.message : 'Anmeldung fehlgeschlagen.',
+            error: authErrorText(err),
           })
         }
       })

@@ -4,6 +4,7 @@ import { listFeedback, deleteFeedback } from '../lib/api'
 import type { Feedback } from '../types'
 import FeedbackDialog from '../components/FeedbackDialog'
 import { ChevronLeft, Trash } from '../components/icons'
+import { errorMessage, isWrongPasswordError } from '../lib/errors'
 
 // Öffentliche Feedback-Liste: jeder kann alle Einträge lesen. Löschen ist durch
 // ein Passwort geschützt, das serverseitig (RPC delete_feedback) geprüft wird –
@@ -41,7 +42,7 @@ export default function FeedbackList() {
       setEntries(data)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Laden fehlgeschlagen.')
+      setError(errorMessage(err, 'Laden fehlgeschlagen.'))
     }
   }
 
@@ -78,15 +79,8 @@ export default function FeedbackList() {
       await load()
     } catch (err) {
       // Falsches Passwort ⇒ gemerktes verwerfen und erneut abfragen.
-      const wrong = err instanceof Error && /passwort/i.test(err.message)
-      if (wrong) setUnlockedKey(null)
-      setDeleteError(
-        wrong
-          ? 'Falsches Passwort.'
-          : err instanceof Error
-            ? err.message
-            : 'Löschen fehlgeschlagen.',
-      )
+      if (isWrongPasswordError(err)) setUnlockedKey(null)
+      setDeleteError(errorMessage(err, 'Löschen fehlgeschlagen.'))
     } finally {
       setDeleting(false)
     }

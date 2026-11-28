@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { getSessionById, listBoulders, listParticipants, listResults } from '../lib/api'
 import type { Boulder, Participant, Result, Session } from '../types'
+import { errorMessage } from '../lib/errors'
 
 interface SessionData {
   session: Session | null
@@ -52,7 +53,12 @@ export function useRealtimeSession(sessionId: string | undefined): SessionData {
   // Aktuell angezeigte Session – späte Antworten anderer Sessions werden verworfen.
   const activeId = useRef<string | undefined>(sessionId)
   activeId.current = sessionId
-  const seq = useRef<Record<Table, number>>({ session: 0, participants: 0, boulders: 0, results: 0 })
+  const seq = useRef<Record<Table, number>>({
+    session: 0,
+    participants: 0,
+    boulders: 0,
+    results: 0,
+  })
   const lastFullLoad = useRef(0)
 
   // Eine Tabelle neu laden; verwirft die Antwort, wenn inzwischen eine neuere
@@ -116,7 +122,7 @@ export function useRealtimeSession(sessionId: string | undefined): SessionData {
       if (activeId.current === sid) setLoading(false)
     } catch (err) {
       if (!initial || activeId.current !== sid) return
-      setError(err instanceof Error ? err.message : 'Laden fehlgeschlagen.')
+      setError(errorMessage(err, 'Laden fehlgeschlagen.'))
       setLoading(false)
     }
   }, [])

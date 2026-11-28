@@ -10,6 +10,7 @@ import GameModePicker from '../components/GameModePicker'
 import SessionSettingsFields, {
   type SessionSettingsValues,
 } from '../components/SessionSettingsFields'
+import { errorMessage } from '../lib/errors'
 
 // Router-State von /create: Vorauswahl von der Karte und – nach Schritt 1 – das
 // Kennzeichen, dass der Verlauf einen Schritt zurück zur Moduswahl führt.
@@ -131,7 +132,7 @@ export default function CreateSession() {
       })
       navigate(`/s/${session.id}`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erstellen fehlgeschlagen.')
+      setError(errorMessage(err, 'Erstellen fehlgeschlagen.'))
       setSubmitting(false)
     }
   }

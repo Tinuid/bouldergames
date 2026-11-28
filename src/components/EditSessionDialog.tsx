@@ -6,6 +6,7 @@ import { scoringFromSession, type Boulder, type Result, type Session } from '../
 import SessionSettingsFields, { type SessionSettingsValues } from './SessionSettingsFields'
 import GameModePicker from './GameModePicker'
 import { GripVertical } from './icons'
+import { errorMessage } from '../lib/errors'
 
 // Dialog, mit dem der Host die Spieleinstellungen einer bestehenden Session
 // ändert. Vorbefüllt aus der Session; teilt das Formular mit CreateSession.
@@ -87,7 +88,7 @@ export default function EditSessionDialog({
       }
       onSaved()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.')
+      setError(errorMessage(err, 'Speichern fehlgeschlagen.'))
       setSaving(false)
     }
   }

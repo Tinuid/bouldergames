@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { listMySessions, type MySession } from '../../lib/api'
 import { useDialogEscape } from '../../hooks/useDialogEscape'
 import { ChevronRight, Users } from '../icons'
+import { errorMessage } from '../../lib/errors'
 
 /**
  * Auswahl einer laufenden Challenge, in die Boulder von der Karte übernommen
@@ -40,7 +41,7 @@ export default function SessionPickerSheet({
         if (!cancelled) setSessions(data)
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Laden fehlgeschlagen.')
+        if (!cancelled) setError(errorMessage(err, 'Laden fehlgeschlagen.'))
       })
     return () => {
       cancelled = true
@@ -58,7 +59,7 @@ export default function SessionPickerSheet({
     try {
       await onPick(session)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Hinzufügen fehlgeschlagen.')
+      setError(errorMessage(err, 'Hinzufügen fehlgeschlagen.'))
     } finally {
       setBusyId(null)
     }

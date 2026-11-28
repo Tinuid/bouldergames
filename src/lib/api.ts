@@ -3,6 +3,7 @@ import { generateJoinCode, normalizeJoinCode } from './codes'
 import { computePoints, normalizeResult } from './scoring'
 import { sessionPhase } from './sessionPhase'
 import { deleteBoulderImage } from './images'
+import { toError } from './errors'
 import type {
   Boulder,
   Feedback,
@@ -29,7 +30,7 @@ export async function submitFeedback(params: {
     name: params.name.trim() || 'Anonym',
     message: params.message.trim(),
   })
-  if (error) throw error
+  if (error) throw toError(error)
 }
 
 // Alle Feedbacks lesen (öffentliche Liste, neueste zuerst). Lesen ist per RLS
@@ -39,7 +40,7 @@ export async function listFeedback(): Promise<Feedback[]> {
     .from('feedback')
     .select()
     .order('created_at', { ascending: false })
-  if (error) throw error
+  if (error) throw toError(error)
   return data ?? []
 }
 
@@ -48,7 +49,7 @@ export async function listFeedback(): Promise<Feedback[]> {
 // falsches/fehlendes Passwort wirft serverseitig einen Fehler.
 export async function deleteFeedback(id: string, key: string): Promise<void> {
   const { error } = await supabase.rpc('delete_feedback', { p_id: id, p_key: key })
-  if (error) throw error
+  if (error) throw toError(error)
 }
 
 export async function createSession(params: {
@@ -103,7 +104,7 @@ export async function createSession(params: {
     // 23505 = unique_violation (Code-Kollision) -> erneut versuchen
     if (error && (error as { code?: string }).code !== '23505') break
   }
-  throw lastError ?? new Error('Session konnte nicht erstellt werden.')
+  throw lastError ? toError(lastError) : new Error('Session konnte nicht erstellt werden.')
 }
 
 export interface SessionSummary extends Session {
@@ -122,7 +123,7 @@ export async function listPublicSessions(): Promise<SessionSummary[]> {
     // Nur aktive Teilnehmer zählen (Ausgetretene behalten ihre Zeile, Migration 0023).
     .is('participants.left_at', null)
     .order('created_at', { ascending: false })
-  if (error) throw error
+  if (error) throw toError(error)
   return (
     (data ?? [])
       // Beendete Challenges laufen nicht mehr – sie gehören nicht in „Laufende Sessions“.
@@ -142,7 +143,7 @@ export async function getSessionByCode(code: string): Promise<Session | null> {
     .select()
     .eq('join_code', normalizeJoinCode(code))
     .maybeSingle<Session>()
-  if (error) throw error
+  if (error) throw toError(error)
   return data
 }
 
@@ -152,7 +153,7 @@ export async function getSessionById(id: string): Promise<Session | null> {
     .select()
     .eq('id', id)
     .maybeSingle<Session>()
-  if (error) throw error
+  if (error) throw toError(error)
   return data
 }
 
@@ -162,7 +163,7 @@ export async function deleteSession(sessionId: string): Promise<void> {
   // .select() zurückfordern, um echtes Löschen zu erkennen: Ein per RLS
   // blockiertes DELETE wirft KEINEN Fehler, betrifft aber 0 Zeilen.
   const { data, error } = await supabase.from('sessions').delete().eq('id', sessionId).select('id')
-  if (error) throw error
+  if (error) throw toError(error)
   if (!data || data.length === 0) {
     throw new Error(
       'Nichts gelöscht – vermutlich fehlt die DELETE-Policy in Supabase (siehe sessions_delete).',
@@ -200,8 +201,10 @@ export async function updateSession(params: {
     })
     .eq('id', params.sessionId)
     .select()
-    .single<Session>()
-  if (error) throw error
+    // maybeSingle: ein per RLS blockiertes Update liefert 0 Zeilen ohne Fehler – dann
+    // greift die deutsche Meldung unten (single() würfe PGRST116).
+    .maybeSingle<Session>()
+  if (error) throw toError(error)
   if (!data) {
     throw new Error('Nichts geändert – nur der Host darf die Einstellungen ändern.')
   }
@@ -271,7 +274,7 @@ async function setResultPoints(sessionId: string, points: unknown[]): Promise<st
     p_session_id: sessionId,
     p_points: points,
   })
-  if (error) throw error
+  if (error) throw toError(error)
   return (data as string[] | null) ?? []
 }
 
@@ -294,7 +297,7 @@ export async function joinSession(
     )
     .select()
     .single<Participant>()
-  if (error) throw error
+  if (error) throw toError(error)
   return data
 }
 
@@ -310,7 +313,7 @@ export async function leaveSession(participantId: string): Promise<void> {
     .update({ left_at: new Date().toISOString() })
     .eq('id', participantId)
     .select('id')
-  if (error) throw error
+  if (error) throw toError(error)
   if (!data || data.length === 0) {
     throw new Error('Verlassen fehlgeschlagen – die Teilnahme konnte nicht beendet werden.')
   }
@@ -324,18 +327,7 @@ export async function setSessionEnd(sessionId: string, end: boolean): Promise<vo
     p_session_id: sessionId,
     p_end: end,
   })
-  if (error) throw error
-}
-
-// Fehler des Sperr-Triggers trg_results_session_open (SQLSTATE 'BCEND'): die Challenge
-// ist beendet, Ergebnisse lassen sich nicht mehr ändern.
-export function isSessionEndedError(err: unknown): boolean {
-  return (
-    typeof err === 'object' &&
-    err !== null &&
-    'code' in err &&
-    (err as { code?: unknown }).code === 'BCEND'
-  )
+  if (error) throw toError(error)
 }
 
 export async function getMyParticipant(
@@ -348,7 +340,7 @@ export async function getMyParticipant(
     .eq('session_id', sessionId)
     .eq('user_id', userId)
     .maybeSingle<Participant>()
-  if (error) throw error
+  if (error) throw toError(error)
   return data
 }
 
@@ -358,7 +350,7 @@ export async function listParticipants(sessionId: string): Promise<Participant[]
     .select()
     .eq('session_id', sessionId)
     .order('joined_at', { ascending: true })
-  if (error) throw error
+  if (error) throw toError(error)
   return data ?? []
 }
 
@@ -368,13 +360,13 @@ export async function listBoulders(sessionId: string): Promise<Boulder[]> {
     .select()
     .eq('session_id', sessionId)
     .order('seq', { ascending: true })
-  if (error) throw error
+  if (error) throw toError(error)
   return data ?? []
 }
 
 export async function listResults(sessionId: string): Promise<Result[]> {
   const { data, error } = await supabase.from('results').select().eq('session_id', sessionId)
-  if (error) throw error
+  if (error) throw toError(error)
   return data ?? []
 }
 
@@ -397,7 +389,7 @@ export async function addBoulder(params: {
     })
     .select()
     .single<Boulder>()
-  if (error) throw error
+  if (error) throw toError(error)
   return data
 }
 
@@ -421,8 +413,9 @@ export async function updateBoulder(params: {
     })
     .eq('id', params.boulderId)
     .select()
-    .single<Boulder>()
-  if (error) throw error
+    // maybeSingle: 0 Zeilen (RLS) landen bei der Meldung unten statt bei PGRST116.
+    .maybeSingle<Boulder>()
+  if (error) throw toError(error)
   if (!data) {
     throw new Error('Nichts geändert – fehlende Berechtigung (kein Teilnehmer dieser Challenge).')
   }
@@ -439,7 +432,7 @@ export async function reorderBoulders(sessionId: string, boulderIds: string[]): 
     p_session_id: sessionId,
     p_boulder_ids: boulderIds,
   })
-  if (error) throw error
+  if (error) throw toError(error)
 }
 
 // Boulder löschen (jeder Teilnehmer, via RLS boulders_delete erzwungen – siehe
@@ -448,7 +441,7 @@ export async function deleteBoulder(boulderId: string): Promise<void> {
   // .select() zurückfordern, um echtes Löschen zu erkennen: Ein per RLS
   // blockiertes DELETE wirft KEINEN Fehler, betrifft aber 0 Zeilen.
   const { data, error } = await supabase.from('boulders').delete().eq('id', boulderId).select('id')
-  if (error) throw error
+  if (error) throw toError(error)
   if (!data || data.length === 0) {
     throw new Error('Nichts gelöscht – fehlende Berechtigung (kein Teilnehmer dieser Challenge).')
   }
@@ -489,7 +482,7 @@ export async function upsertResult(params: {
     )
     .select()
     .single<Result>()
-  if (error) throw error
+  if (error) throw toError(error)
   return data
 }
 
@@ -505,13 +498,13 @@ export async function upsertResult(params: {
 // Halle über ihren stabilen slug auflösen (die uuid ist pro Umgebung zufällig).
 export async function getGymBySlug(slug: string): Promise<Gym | null> {
   const { data, error } = await supabase.from('gyms').select().eq('slug', slug).maybeSingle<Gym>()
-  if (error) throw error
+  if (error) throw toError(error)
   return data
 }
 
 export async function getGymById(id: string): Promise<Gym | null> {
   const { data, error } = await supabase.from('gyms').select().eq('id', id).maybeSingle<Gym>()
-  if (error) throw error
+  if (error) throw toError(error)
   return data
 }
 
@@ -524,7 +517,7 @@ export async function listGymBoulders(
   let query = supabase.from('gym_boulders').select().eq('gym_id', gymId)
   if (!opts?.includeRemoved) query = query.is('removed_at', null)
   const { data, error } = await query.order('created_at', { ascending: true })
-  if (error) throw error
+  if (error) throw toError(error)
   return data ?? []
 }
 
@@ -532,7 +525,7 @@ export async function listGymBoulders(
 // trotzdem gefiltert, damit der Index greift.
 export async function listMyGymTicks(userId: string): Promise<GymTick[]> {
   const { data, error } = await supabase.from('gym_ticks').select().eq('user_id', userId)
-  if (error) throw error
+  if (error) throw toError(error)
   return data ?? []
 }
 
@@ -550,7 +543,7 @@ export async function setGymTick(params: {
     )
     .select()
     .single<GymTick>()
-  if (error) throw error
+  if (error) throw toError(error)
   return data
 }
 
@@ -567,7 +560,7 @@ export async function markGymTicksDone(gymBoulderIds: string[], userId: string):
     gymBoulderIds.map((id) => ({ gym_boulder_id: id, user_id: userId, state: 'done' as const })),
     { onConflict: 'gym_boulder_id,user_id' },
   )
-  if (error) throw error
+  if (error) throw toError(error)
 }
 
 // Marke entfernen (keine Zeile = keine Marke).
@@ -581,19 +574,14 @@ export async function clearGymTick(gymBoulderId: string, userId: string): Promis
     .delete()
     .eq('gym_boulder_id', gymBoulderId)
     .eq('user_id', userId)
-  if (error) throw error
-}
-
-// Erkennt den serverseitigen "Falsches Passwort"-Fehler der Admin-RPCs.
-export function isWrongPasswordError(err: unknown): boolean {
-  return err instanceof Error && /passwort/i.test(err.message)
+  if (error) throw toError(error)
 }
 
 // Admin-Passwort serverseitig prüfen, um den Bearbeitungsmodus zu entsperren,
 // bevor die erste Änderung passiert.
 export async function verifyGymAdminKey(key: string): Promise<void> {
   const { error } = await supabase.rpc('verify_gym_admin_key', { p_key: key })
-  if (error) throw error
+  if (error) throw toError(error)
 }
 
 // Karten-Boulder anlegen (id weglassen) oder vollständig bearbeiten.
@@ -623,7 +611,7 @@ export async function upsertGymBoulder(params: {
     p_label: null,
     p_image_path: params.imagePath,
   })
-  if (error) throw error
+  if (error) throw toError(error)
   return data as GymBoulder
 }
 
@@ -639,7 +627,7 @@ export async function setGymBoulderFeatured(params: {
     p_id: params.id,
     p_featured: params.featured,
   })
-  if (error) throw error
+  if (error) throw toError(error)
 }
 
 // Nur die Position ändern (Ergebnis des Verschiebens). Eigene schmale RPC, damit
@@ -658,7 +646,7 @@ export async function moveGymBoulder(params: {
     p_y: params.y,
     p_area: params.area,
   })
-  if (error) throw error
+  if (error) throw toError(error)
 }
 
 // Abschrauben / wieder anschrauben: verschwindet von der Karte, Marken bleiben.
@@ -672,7 +660,7 @@ export async function setGymBoulderRemoved(params: {
     p_id: params.id,
     p_removed: params.removed,
   })
-  if (error) throw error
+  if (error) throw toError(error)
 }
 
 // Endgültig löschen (nimmt die Marken aller Nutzer mit). Die RPC gibt den
@@ -683,7 +671,7 @@ export async function deleteGymBoulder(params: { key: string; id: string }): Pro
     p_key: params.key,
     p_id: params.id,
   })
-  if (error) throw error
+  if (error) throw toError(error)
   await deleteBoulderImage(data as string | null)
 }
 
@@ -705,7 +693,7 @@ export async function listMySessions(userId: string): Promise<MySession[]> {
     .eq('user_id', userId)
     // Verlassene Challenges nicht anbieten – dort fehlen die Schreibrechte (Migration 0023).
     .is('left_at', null)
-  if (error) throw error
+  if (error) throw toError(error)
 
   return (
     (data ?? [])
@@ -727,7 +715,7 @@ export async function listMySessions(userId: string): Promise<MySession[]> {
 export async function listGymBouldersByIds(ids: string[]): Promise<GymBoulder[]> {
   if (ids.length === 0) return []
   const { data, error } = await supabase.from('gym_boulders').select().in('id', ids)
-  if (error) throw error
+  if (error) throw toError(error)
   return data ?? []
 }
 
@@ -783,7 +771,7 @@ export async function addBouldersFromGym(params: {
     if ((error as { code?: string }).code === '23505') {
       throw new Error('Einer der Boulder ist schon in dieser Challenge.')
     }
-    throw error
+    throw toError(error)
   }
 
   return { added: data?.length ?? 0, skipped }

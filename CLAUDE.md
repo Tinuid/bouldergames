@@ -293,6 +293,18 @@ Konventionen: Upserts nutzen `onConflict` (`participants` → `session_id,user_i
 `boulder_id,participant_id`). Die fortlaufende `boulders.seq` wird **per DB-Trigger** (Advisory-Lock,
 race-sicher) vergeben – beim Insert **kein** `seq` mitsenden.
 
+**Fehler einheitlich (`src/lib/errors.ts`, seit 1.31.0).** postgrest-js liefert Fehler als reines
+Objekt, keine `Error`-Instanz. `api.ts` und `images.ts` werfen darum nur über `toError(error)` – danach
+ist alles ein `Error`, `code` (SQLSTATE/PostgREST-Code) bleibt erhalten. Erkannt wird über Codes, nie
+über Text: `isSessionEndedError` (`BCEND`), `isWrongPasswordError` (`28000`), `isNetworkError`.
+Angezeigt wird **nur** über `errorMessage(err, fallback)`: eigene `Error`s ohne Code und die deutschen
+RPC-Texte (`P0001`, `P0002`, `BCEND`) gehen durch, `42501`/`22P02`/`PGRST116`/`23514` und Netzfehler
+werden übersetzt, alles andere bekommt den Fallback – nie roher englischer Postgres-Text. Kein neues
+`err instanceof Error ? err.message : …` mehr schreiben. Folge: die deutschen Texte, die einige RPCs
+unter `42501` werfen (0022, 0023, 0025), erscheinen als „Dafür fehlt die Berechtigung.“. Updates, die
+per RLS 0 Zeilen treffen können, nutzen `.maybeSingle()` (nicht `.single()`, das würfe `PGRST116` vor
+der eigenen Meldung).
+
 **Boulder-Bilder via Storage, nicht in der DB.** Jeder Boulder kann ein Foto haben. Die Bilder
 liegen im öffentlichen Storage-Bucket `boulder-images`; in der DB steht nur der Objekt-Pfad
 (`boulders.image_path`, z.B. `<user_id>/<uuid>.jpg`), **nicht** die volle URL oder base64. Das ist

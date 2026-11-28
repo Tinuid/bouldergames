@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { getGymBySlug, listGymBoulders, listMyGymTicks } from '../lib/api'
 import type { Gym, GymBoulder, GymTick } from '../types'
+import { errorMessage } from '../lib/errors'
 
 interface GymData {
   gym: Gym | null
@@ -56,7 +57,7 @@ export function useRealtimeGym(slug: string, userId: string | undefined): GymDat
         setLoading(false)
       } catch (err) {
         if (cancelled) return
-        setError(err instanceof Error ? err.message : 'Laden fehlgeschlagen.')
+        setError(errorMessage(err, 'Laden fehlgeschlagen.'))
         setLoading(false)
       }
     }

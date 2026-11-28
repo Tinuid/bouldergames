@@ -5,6 +5,7 @@ import { useDialogEscape } from '../../hooks/useDialogEscape'
 import { ColorPicker, DifficultyPicker, PhotoField } from '../BoulderPickers'
 import type { GymBoulder } from '../../types'
 import { Star } from '../icons'
+import { errorMessage } from '../../lib/errors'
 
 export interface MapBoulderFormValues {
   difficulty: number
@@ -105,7 +106,7 @@ export default function MapBoulderDialog({
       })
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.')
+      setError(errorMessage(err, 'Speichern fehlgeschlagen.'))
     } finally {
       setSaving(false)
     }
@@ -119,7 +120,7 @@ export default function MapBoulderDialog({
       await action()
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Aktion fehlgeschlagen.')
+      setError(errorMessage(err, 'Aktion fehlgeschlagen.'))
     } finally {
       setBusy(false)
     }
@@ -213,8 +214,8 @@ export default function MapBoulderDialog({
 
         {isEdit && (onRemove || onDelete) && (
           <p className="mt-4 text-[13px] text-muted">
-            „Abgeschraubt" nimmt den Boulder von der Karte, behält ihn aber samt aller Marken in
-            der Geschichte – der Standardfall beim Umschrauben. „Endgültig löschen" ist nur für
+            „Abgeschraubt" nimmt den Boulder von der Karte, behält ihn aber samt aller Marken in der
+            Geschichte – der Standardfall beim Umschrauben. „Endgültig löschen" ist nur für
             Fehleingaben und entfernt auch, was andere daran markiert haben.
           </p>
         )}

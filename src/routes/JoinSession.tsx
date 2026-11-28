@@ -5,6 +5,7 @@ import { getSessionByCode, joinSession } from '../lib/api'
 import { rememberSession } from '../lib/localHistory'
 import { normalizeJoinCode } from '../lib/codes'
 import { ChevronLeft } from '../components/icons'
+import { errorMessage } from '../lib/errors'
 
 export default function JoinSession() {
   const { userId } = useAuth()
@@ -43,7 +44,7 @@ export default function JoinSession() {
       })
       navigate(`/s/${session.id}`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Beitreten fehlgeschlagen.')
+      setError(errorMessage(err, 'Beitreten fehlgeschlagen.'))
       setSubmitting(false)
     }
   }

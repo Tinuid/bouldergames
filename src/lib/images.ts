@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { toError } from './errors'
 
 // Storage-Bucket für Boulder-Fotos (siehe supabase/migrations/0002_boulder_images.sql).
 const BUCKET = 'boulder-images'
@@ -94,7 +95,7 @@ export async function uploadBoulderImage(file: File, userId: string): Promise<st
     contentType: 'image/jpeg',
     upsert: false,
   })
-  if (error) throw error
+  if (error) throw toError(error)
   return path
 }
 

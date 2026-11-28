@@ -22,6 +22,7 @@ import { difficultyLabel } from '../lib/difficulty'
 import type { Boulder } from '../types'
 import { GripVertical } from './icons'
 import { useDialogEscape } from '../hooks/useDialogEscape'
+import { errorMessage } from '../lib/errors'
 
 // Dialog zum Umsortieren der Boulder (nur Host, Einstieg im EditSessionDialog).
 // Die Reihenfolge wird per Drag & Drop NUR am Griff geändert (kein versehentliches
@@ -66,8 +67,7 @@ export default function ReorderBouldersDialog({
 
   if (!open) return null
 
-  const dirty =
-    ordered.map((b) => b.id).join(',') !== boulders.map((b) => b.id).join(',')
+  const dirty = ordered.map((b) => b.id).join(',') !== boulders.map((b) => b.id).join(',')
 
   function handleDragEnd({ active, over }: DragEndEvent) {
     if (!over || active.id === over.id) return
@@ -87,7 +87,7 @@ export default function ReorderBouldersDialog({
       await onSave(ordered.map((b) => b.id))
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.')
+      setError(errorMessage(err, 'Speichern fehlgeschlagen.'))
     } finally {
       setSaving(false)
     }
@@ -106,10 +106,7 @@ export default function ReorderBouldersDialog({
         </p>
 
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <SortableContext
-            items={ordered.map((b) => b.id)}
-            strategy={verticalListSortingStrategy}
-          >
+          <SortableContext items={ordered.map((b) => b.id)} strategy={verticalListSortingStrategy}>
             <div className="mt-4 flex flex-col gap-2">
               {ordered.map((b, index) => (
                 <SortableRow key={b.id} boulder={b} position={index + 1} disabled={saving} />
@@ -124,12 +121,7 @@ export default function ReorderBouldersDialog({
           <button type="button" className="btn-ghost" onClick={onClose} disabled={saving}>
             Abbrechen
           </button>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={save}
-            disabled={saving || !dirty}
-          >
+          <button type="button" className="btn-primary" onClick={save} disabled={saving || !dirty}>
             {saving ? 'Speichere …' : 'Speichern'}
           </button>
         </div>

@@ -9,7 +9,6 @@ import {
   addBoulder,
   deleteBoulder,
   deleteSession,
-  isSessionEndedError,
   joinSession,
   leaveSession,
   listGymBouldersByIds,
@@ -37,6 +36,7 @@ import {
 import type { BoulderFormValues } from '../components/AddBoulderDialog'
 import { Bolt, Check, ChevronLeft, Edit, Flag, More, Plan, Plus, Trash } from '../components/icons'
 import RankMedal from '../components/RankMedal'
+import { errorMessage, isSessionEndedError } from '../lib/errors'
 
 const PENALTY_LABELS: Record<PenaltyMode, string> = {
   top_floor: 'Top nie negativ',
@@ -405,11 +405,12 @@ export default function SessionView() {
       console.error('Ergebnis speichern fehlgeschlagen', err)
       // Nutzer informieren (z.B. schlechtes WLAN in der Halle) und den optimistischen
       // Editor-Stand via refresh() auf den echten DB-Wert zurücksetzen.
+      const reason = errorMessage(err, '')
       setSaveError(
         isSessionEndedError(err)
           ? 'Die Challenge ist beendet – Ergebnisse lassen sich nicht mehr ändern.'
-          : err instanceof Error
-            ? `Nicht gespeichert: ${err.message}`
+          : reason
+            ? `Nicht gespeichert: ${reason}`
             : 'Ergebnis konnte nicht gespeichert werden – bitte erneut versuchen.',
       )
       refresh()
@@ -490,7 +491,7 @@ export default function SessionView() {
       navigate('/')
     } catch (err) {
       console.error('Challenge verlassen fehlgeschlagen', err)
-      alert(err instanceof Error ? err.message : 'Verlassen fehlgeschlagen.')
+      alert(errorMessage(err, 'Verlassen fehlgeschlagen.'))
     }
   }
 
@@ -506,7 +507,7 @@ export default function SessionView() {
       refresh()
     } catch (err) {
       console.error('Challenge beenden/öffnen fehlgeschlagen', err)
-      alert(err instanceof Error ? err.message : 'Das hat nicht geklappt.')
+      alert(errorMessage(err, 'Das hat nicht geklappt.'))
     }
   }
 
@@ -521,7 +522,7 @@ export default function SessionView() {
       navigate('/')
     } catch (err) {
       console.error('Challenge löschen fehlgeschlagen', err)
-      alert(err instanceof Error ? err.message : 'Löschen fehlgeschlagen.')
+      alert(errorMessage(err, 'Löschen fehlgeschlagen.'))
     }
   }
 
