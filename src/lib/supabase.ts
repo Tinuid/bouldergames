@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, isAuthRetryableFetchError } from '@supabase/supabase-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -49,7 +49,13 @@ async function bootstrapAnonymousSession(): Promise<string> {
         '(VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY) – siehe README.',
     )
   }
-  const { data } = await supabase.auth.getSession()
+  const { data, error: sessionError } = await supabase.auth.getSession()
+  // Wiederholbarer Netzfehler beim Auffrischen des Tokens (Funkloch, 502/503/504): auth-js
+  // behält die alte Session im Speicher, liefert hier aber keine. Dann NICHT anonym neu
+  // anmelden – trüge das Netz genau jetzt wieder, überschriebe die neue Identität die alte;
+  // Host-Rechte, Teilnahmen und Marken wären für dieses Gerät verloren (CS-06). Stattdessen
+  // werfen: die Fehlermaske bietet „Erneut versuchen“.
+  if (sessionError && isAuthRetryableFetchError(sessionError)) throw sessionError
   if (data.session?.user) {
     return data.session.user.id
   }
