@@ -796,8 +796,9 @@ ignoriert `defaultPrevented` – dnd-kit bricht ein Tastatur-Ziehen per Listener
 schließt dann nicht den Sortier-Dialog. Eine Fokusfalle gibt es bewusst nicht. Kein neues
 `role="dialog"` für Banner o. ä. – `pwaUpdate` hält das Neuladen an, solange eins offen ist.
 
-**Doku neben dieser Datei.** `docs/akzeptierte-risiken.md` – bewusst nicht behobene Punkte (dort
-streichen, wer einen doch angeht); `docs/backup.md` – Backup prüfen und `pg_dump` vor
+**Doku neben dieser Datei.** `docs/offene-punkte.md` – was noch ansteht (u. a. CSP scharf schalten,
+Beitritt nur mit Code); vor größeren Änderungen dort nachsehen und Erledigtes abhaken;
+`docs/akzeptierte-risiken.md` – bewusst nicht behobene Punkte (dort streichen, wer einen doch angeht); `docs/backup.md` – Backup prüfen und `pg_dump` vor
 bedeutungsändernden Migrationen; `docs/archive/CODE_REVIEW.md` – historisch, nicht gepflegt.
 
 ## Schema-Änderungen
