@@ -10,13 +10,29 @@ const BUCKET = 'boulder-images'
 const MAX_EDGE = 1600
 const JPEG_QUALITY = 0.82
 
+// VORÜBERGEHEND (Diagnose: Speichern mit Foto auf der Karte dauert 10–20 s):
+// Zeitstempel (performance.now()) der einzelnen Upload-Schritte plus Bildmaße.
+export interface UploadMarks {
+  decoded?: number
+  drawn?: number
+  encoded?: number
+  uploaded?: number
+  width?: number
+  height?: number
+}
+
 /**
  * Verkleinert ein Bild via Canvas auf max. MAX_EDGE (längere Kante) und gibt
  * einen JPEG-Blob zurück. Lässt kleinere Bilder in der Auflösung unangetastet
  * (komprimiert sie aber dennoch zu JPEG).
  */
-async function downscaleToJpeg(file: File): Promise<Blob> {
+async function downscaleToJpeg(file: File, marks?: UploadMarks): Promise<Blob> {
   const bitmap = await loadBitmap(file)
+  if (marks) {
+    marks.decoded = performance.now()
+    marks.width = bitmap.width
+    marks.height = bitmap.height
+  }
   try {
     const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height))
     const width = Math.round(bitmap.width * scale)
@@ -28,11 +44,13 @@ async function downscaleToJpeg(file: File): Promise<Blob> {
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('Canvas-Kontext nicht verfügbar.')
     ctx.drawImage(bitmap, 0, 0, width, height)
+    if (marks) marks.drawn = performance.now()
 
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY),
     )
     if (!blob) throw new Error('Bild konnte nicht verarbeitet werden.')
+    if (marks) marks.encoded = performance.now()
     return blob
   } finally {
     // ImageBitmap freigeben, falls genutzt.
@@ -88,8 +106,12 @@ export function makePreviewBlob(file: File): Promise<Blob> {
  * der user_id (von der Storage-RLS verlangt), gefolgt von einer zufälligen UUID.
  * Gibt den Objekt-Pfad zurück, der in boulders.image_path persistiert wird.
  */
-export async function uploadBoulderImage(file: File, userId: string): Promise<string> {
-  const blob = await downscaleToJpeg(file)
+export async function uploadBoulderImage(
+  file: File,
+  userId: string,
+  marks?: UploadMarks,
+): Promise<string> {
+  const blob = await downscaleToJpeg(file, marks)
   const path = `${userId}/${randomUuid()}.jpg`
   const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
     contentType: 'image/jpeg',
@@ -99,6 +121,7 @@ export async function uploadBoulderImage(file: File, userId: string): Promise<st
     upsert: false,
   })
   if (error) throw toError(error)
+  if (marks) marks.uploaded = performance.now()
   return path
 }
 

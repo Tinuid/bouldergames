@@ -13,6 +13,11 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.34.1',
+    date: '29.11.2026',
+    text: 'Hallenkarte: Wer einen Boulder mit Foto setzt, sieht danach vorübergehend eine Zeitmessung. Sie hilft, das langsame Speichern mit Foto zu finden.',
+  },
+  {
     version: '1.34.0',
     date: '29.11.2026',
     text: 'Besser lesbar: Grauer Text, Abschnittstitel und die orangen Knöpfe haben mehr Kontrast – auch bei hellem Hallenlicht. Die Grad-Zahl auf den Punkten der Hallenkarte ist auf jeder Farbe gut zu erkennen.\nBesser zu treffen: Kleine Knöpfe wie ✎, ⋯, Schließen, die Filter und der Versuchszähler reagieren auf eine größere Fläche. Die Filter-Chips stehen dafür etwas weiter auseinander, und das Minus im kompakten Versuchszähler ist breiter.\nOhne Netz zeigt eine Challenge jetzt „Keine Verbindung“ mit „Erneut versuchen“ statt „nicht gefunden“. Gelöschte Challenges verschwinden aus „Zuletzt gespielt“.\nEin vergrößertes Foto lässt sich jetzt bis in alle Ecken verschieben.\nFür Screenreader und Tastatur: Dialoge haben Namen, der Fokus springt hinein und beim Schließen zurück, Ranglisten und Zähler werden vollständig vorgelesen, und die Boulder der Hallenkarte sind als Liste erreichbar.',

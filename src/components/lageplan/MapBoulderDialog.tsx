@@ -15,6 +15,8 @@ export interface MapBoulderFormValues {
   removeImage: boolean
   // Boulder der Woche – höchstens einer pro Halle; Setzen nimmt dem bisherigen die Markierung.
   featured: boolean
+  // VORÜBERGEHEND (Diagnose): Zeitstempel des Tipps auf „Setzen“ (event.timeStamp).
+  submittedAt?: number
 }
 
 /**
@@ -88,6 +90,7 @@ export default function MapBoulderDialog({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+    const submittedAt = e.timeStamp
     if (saving) return
     if (difficulty == null) {
       setError('Bitte einen Grad wählen – er steht auf dem Punkt.')
@@ -107,6 +110,7 @@ export default function MapBoulderDialog({
         image,
         removeImage,
         featured,
+        submittedAt,
       })
       onClose()
     } catch (err) {
