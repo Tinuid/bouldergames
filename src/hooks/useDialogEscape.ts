@@ -14,9 +14,10 @@ import { useEffect, useRef, type RefObject } from 'react'
  *
  * `dialogRef` (das Element mit `role="dialog"`, dazu `tabIndex={-1}`) schaltet die
  * Fokusführung ein (UI-16): beim Öffnen springt der Fokus in den Dialog – auf ein Element mit
- * `data-autofocus` oder sonst auf den Dialog selbst, nie automatisch in ein Textfeld (sonst
- * klappte auf dem Handy bei jedem Sheet die Tastatur auf) –, beim Schließen zurück auf das
- * auslösende Element, sofern es noch im DOM steht. Eine Fokusfalle gibt es bewusst nicht
+ * `data-autofocus` oder sonst auf den Dialog selbst; der Hook wählt nie von sich aus ein
+ * Textfeld (sonst klappte auf dem Handy bei jedem Sheet die Tastatur auf), ein Dialog, der die
+ * Tastatur will (Passwort, Feedback), setzt `autoFocus` selbst –, beim Schließen zurück auf das
+ * auslösende Element, sofern es noch im DOM steht (bei `autoFocus` das vorher fokussierte). Eine Fokusfalle gibt es bewusst nicht
  * (siehe docs/akzeptierte-risiken.md).
  *
  * Escape wird auf `window` abgefangen und ignoriert, wenn es schon verarbeitet wurde
@@ -27,6 +28,23 @@ import { useEffect, useRef, type RefObject } from 'react'
 // Offene Dialoge in Öffnungsreihenfolge: Escape schließt nur den obersten. Sonst schlösse ein
 // Escape im Passwort-Sheet über dem Boulder-Dialog (GymMap) beide und verwürfe das Formular.
 const openDialogs: symbol[] = []
+
+// Das vorletzte fokussierte Element. Ein Feld mit `autoFocus` (Passwort-Sheets, Feedback) holt
+// sich den Fokus schon beim Einhängen, also vor dem Effekt unten – dann ist `activeElement` das
+// Feld selbst, und der eigentliche Auslöser steht hier.
+let currentFocus: Element | null = null
+let previousFocus: Element | null = null
+if (typeof document !== 'undefined') {
+  document.addEventListener('focusin', (e) => {
+    previousFocus = currentFocus
+    currentFocus = e.target instanceof Element ? e.target : null
+  })
+  // Fokus geht ins Leere (Tipp auf eine Fläche, iOS fokussiert Knöpfe nicht): sonst gälte ein
+  // längst verlassenes Feld als Auslöser, und das Schließen holte dort die Tastatur hoch.
+  document.addEventListener('focusout', (e) => {
+    if (!e.relatedTarget) currentFocus = null
+  })
+}
 
 export function useDialogEscape(
   onClose: () => void,
@@ -59,8 +77,13 @@ export function useDialogEscape(
     // Fokus: Auslöser merken, in den Dialog springen.
     const dialog = dialogRef?.current ?? null
     const active0 = document.activeElement
-    const trigger = active0 instanceof HTMLElement && active0 !== document.body ? active0 : null
-    if (dialog && !dialog.contains(active0)) {
+    const focusedInside = dialog != null && dialog.contains(active0)
+    const candidate = focusedInside ? previousFocus : active0
+    const trigger =
+      candidate instanceof HTMLElement && candidate !== document.body && !dialog?.contains(candidate)
+        ? candidate
+        : null
+    if (dialog && !focusedInside) {
       const target = dialog.querySelector<HTMLElement>('[data-autofocus]') ?? dialog
       target.focus({ preventScroll: true })
     }
