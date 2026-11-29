@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams, useSearchParams, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useRealtimeSession } from '../hooks/useRealtimeSession'
+import SessionLoadError from '../components/SessionLoadError'
 import { useDialogEscape } from '../hooks/useDialogEscape'
 import { useGymTickSync } from '../hooks/useGymTickSync'
 import { useSessionPhase } from '../hooks/useSessionPhase'
@@ -80,7 +81,7 @@ export default function SessionView() {
   // Hinweis aus CreateSession (z.B. Lageplan-Boulder nicht übernommen) – einmal als Meldung zeigen.
   const routeNotice = routeState?.notice
   const { userId } = useAuth()
-  const { session, participants, boulders, results, loading, error, notFound, refresh } =
+  const { session, participants, boulders, results, loading, error, errorKind, retry, refresh } =
     useRealtimeSession(sessionId)
 
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -362,15 +363,11 @@ export default function SessionView() {
     return <div className="flex min-h-full items-center justify-center text-muted">Lädt …</div>
   }
 
-  if (notFound || (error && !session)) {
+  // „Gibt es nicht (mehr)“ gilt auch, wenn die Challenge während des Ansehens verschwindet;
+  // Verbindungsfehler zeigen nur, solange noch nichts geladen ist.
+  if (errorKind === 'notFound' || errorKind === 'invalid' || (errorKind && !session)) {
     return (
-      <div className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-3 p-6 text-center">
-        <h1 className="font-display text-xl font-bold">Challenge nicht gefunden</h1>
-        <p className="text-muted">{error ?? 'Der Link oder Code ist ungültig.'}</p>
-        <Link to="/" className="btn-primary">
-          Zur Startseite
-        </Link>
-      </div>
+      <SessionLoadError sessionId={sessionId} kind={errorKind} message={error} onRetry={retry} />
     )
   }
 

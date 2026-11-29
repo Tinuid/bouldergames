@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { getSessionById, listBoulders, listParticipants, listResults } from '../lib/api'
 import type { Boulder, Participant, Result, Session } from '../types'
-import { errorMessage } from '../lib/errors'
+import { classifyLoadError, errorMessage, isUuid, type LoadErrorKind } from '../lib/errors'
 
 interface SessionData {
   session: Session | null
@@ -11,8 +11,12 @@ interface SessionData {
   results: Result[]
   loading: boolean
   error: string | null
+  // Art des Ladefehlers (null = kein Fehler). `notFound` = errorKind 'notFound'.
+  errorKind: LoadErrorKind | null
   notFound: boolean
   refresh: () => void
+  // Erstes Laden wiederholen (Fehlerbildschirm „Erneut versuchen“).
+  retry: () => void
 }
 
 type Table = 'session' | 'participants' | 'boulders' | 'results'
@@ -48,7 +52,7 @@ export function useRealtimeSession(sessionId: string | undefined): SessionData {
   const [results, setResults] = useState<Result[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [notFound, setNotFound] = useState(false)
+  const [errorKind, setErrorKind] = useState<LoadErrorKind | null>(null)
 
   // Aktuell angezeigte Session – späte Antworten anderer Sessions werden verworfen.
   const activeId = useRef<string | undefined>(sessionId)
@@ -102,11 +106,22 @@ export function useRealtimeSession(sessionId: string | undefined): SessionData {
     const n = { ...seq.current }
     for (const t of TABLES) n[t] = ++seq.current[t]
     const fresh = (t: Table) => activeId.current === sid && seq.current[t] === n[t]
+    if (initial) {
+      setError(null)
+      setErrorKind(null)
+      setLoading(true)
+    }
+    // Kaputte Id (abgeschnittener Link): gar nicht erst anfragen.
+    if (!isUuid(sid)) {
+      setErrorKind('invalid')
+      setLoading(false)
+      return
+    }
     try {
       const s = await getSessionById(sid)
       if (activeId.current !== sid) return
       if (!s) {
-        setNotFound(true)
+        setErrorKind('notFound')
         setLoading(false)
         return
       }
@@ -119,10 +134,17 @@ export function useRealtimeSession(sessionId: string | undefined): SessionData {
       if (fresh('participants')) setParticipants(p)
       if (fresh('boulders')) setBoulders(b)
       if (fresh('results')) setResults(r)
-      if (activeId.current === sid) setLoading(false)
+      if (activeId.current === sid) {
+        // Auch ein Nachladen im Hintergrund räumt einen Fehler des ersten Ladens ab
+        // (Netz zurück, App wieder sichtbar).
+        setError(null)
+        setErrorKind(null)
+        setLoading(false)
+      }
     } catch (err) {
       if (!initial || activeId.current !== sid) return
       setError(errorMessage(err, 'Laden fehlgeschlagen.'))
+      setErrorKind(classifyLoadError(err))
       setLoading(false)
     }
   }, [])
@@ -130,6 +152,11 @@ export function useRealtimeSession(sessionId: string | undefined): SessionData {
   // Nach eigenen Mutationen sofort (ohne Debounce/Drossel) neu laden.
   const refresh = useCallback(() => {
     if (activeId.current) void loadAll(activeId.current, false)
+  }, [loadAll])
+
+  // Erstes Laden wiederholen – mit Ladeanzeige, als wäre der Screen neu geöffnet.
+  const retry = useCallback(() => {
+    if (activeId.current) void loadAll(activeId.current, true)
   }, [loadAll])
 
   // Erstes Laden.
@@ -206,5 +233,16 @@ export function useRealtimeSession(sessionId: string | undefined): SessionData {
     }
   }, [sessionId, loadAll, loadTable])
 
-  return { session, participants, boulders, results, loading, error, notFound, refresh }
+  return {
+    session,
+    participants,
+    boulders,
+    results,
+    loading,
+    error,
+    errorKind,
+    notFound: errorKind === 'notFound',
+    refresh,
+    retry,
+  }
 }

@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useRealtimeSession } from '../hooks/useRealtimeSession'
+import SessionLoadError from '../components/SessionLoadError'
 import { scoreSession, summarizeLeaderboard } from '../lib/leaderboard'
 import { countsAttempts } from '../lib/scoring'
 import { isActiveParticipant } from '../lib/sessionPhase'
@@ -29,7 +30,7 @@ export default function SessionLeaderboard() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const { userId } = useAuth()
-  const { session, participants, boulders, results, loading, error, notFound } =
+  const { session, participants, boulders, results, loading, error, errorKind, retry } =
     useRealtimeSession(sessionId)
 
   // Unbekannte Id (alter Link, Spieler ausgetreten) ⇒ kein Overlay, Liste bleibt bedienbar.
@@ -78,15 +79,11 @@ export default function SessionLeaderboard() {
     return <div className="flex min-h-full items-center justify-center text-muted">Lädt …</div>
   }
 
-  if (notFound || (error && !session)) {
+  // „Gibt es nicht (mehr)“ gilt auch, wenn die Challenge während des Ansehens verschwindet;
+  // Verbindungsfehler zeigen nur, solange noch nichts geladen ist.
+  if (errorKind === 'notFound' || errorKind === 'invalid' || (errorKind && !session)) {
     return (
-      <div className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-3 p-6 text-center">
-        <h1 className="font-display text-xl font-bold">Challenge nicht gefunden</h1>
-        <p className="text-muted">{error ?? 'Der Link oder Code ist ungültig.'}</p>
-        <Link to="/" className="btn-primary">
-          Zur Startseite
-        </Link>
-      </div>
+      <SessionLoadError sessionId={sessionId} kind={errorKind} message={error} onRetry={retry} />
     )
   }
 

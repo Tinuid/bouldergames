@@ -412,6 +412,11 @@ ein **Anfragezähler je Tabelle** verwirft Antworten, die von einer neueren Anfr
 Rejoin), beim Zurückkehren in die App (`visibilitychange`), bei `online` und `pageshow` wird alles neu
 geladen (gedrosselt auf 2 s), weil Realtime verpasste Ereignisse nicht nachliefert. Fehler beim
 Nachladen im Hintergrund werden still verworfen – der Fehlerbildschirm gilt nur fürs erste Laden.
+Seit 1.34.0 liefert der Hook die **Art** des Ladefehlers (`errorKind`, aus `classifyLoadError` in
+`errors.ts`: `notFound` | `invalid` | `network` | `other`; eine Id, die keine uuid ist, gilt ohne Anfrage
+als `invalid`) und `retry`. `SessionLoadError` (SessionView und Rangliste) zeigt bei `network`/`other`
+„Erneut versuchen“; nur bei `notFound`/`invalid` heißt es „nicht gefunden“, und der Eintrag fliegt aus
+„Zuletzt gespielt“ (`forgetSession`). Ein erfolgreiches Nachladen räumt den Fehler ab.
 `useRealtimeGym` (Hallenkarte) folgt seit 1.33.0 demselben Muster (Anfragezähler je Tabelle, gesammelte
 Katalog-Ereignisse, gedrosseltes Nachladen bei `SUBSCRIBED`/`visibilitychange`/`online`/`pageshow`); die
 Aufwach-Auslöser hängen dort **nicht** an der geladenen Halle, damit ein gescheitertes erstes Laden

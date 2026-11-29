@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import {
   NETWORK_ERROR_TEXT,
+  classifyLoadError,
   errorMessage,
+  isPermanentLoadError,
+  isUuid,
   isNetworkError,
   isSessionEndedError,
   isWrongPasswordError,
@@ -114,5 +117,50 @@ describe('errorMessage', () => {
     expect(errorMessage(storage, FB)).toBe(FB)
     expect(errorMessage({ message: 'raw object' }, FB)).toBe(FB)
     expect(errorMessage(undefined, FB)).toBe(FB)
+  })
+})
+
+describe('classifyLoadError', () => {
+  it('erkennt Netzfehler (postgrest-Objekt mit leerem Code, Auth-Retry)', () => {
+    expect(classifyLoadError(toError(pg('', 'TypeError: Failed to fetch')))).toBe('network')
+    const auth = new Error('x')
+    auth.name = 'AuthRetryableFetchError'
+    expect(classifyLoadError(auth)).toBe('network')
+  })
+
+  it('erkennt „nicht gefunden“ und kaputte Ids', () => {
+    expect(classifyLoadError(toError(pg('PGRST116', 'JSON object requested')))).toBe('notFound')
+    expect(classifyLoadError(toError(pg('22P02', 'invalid input syntax for type uuid')))).toBe(
+      'invalid',
+    )
+  })
+
+  it('stuft alles andere als „other“ ein', () => {
+    expect(classifyLoadError(toError(pg('42501', 'permission denied')))).toBe('other')
+    expect(classifyLoadError(new Error('kaputt'))).toBe('other')
+    expect(classifyLoadError('irgendwas')).toBe('other')
+    expect(classifyLoadError(null)).toBe('other')
+  })
+
+  it('nur notFound und invalid sind endgültig', () => {
+    expect(isPermanentLoadError('notFound')).toBe(true)
+    expect(isPermanentLoadError('invalid')).toBe(true)
+    expect(isPermanentLoadError('network')).toBe(false)
+    expect(isPermanentLoadError('other')).toBe(false)
+  })
+})
+
+describe('isUuid', () => {
+  it('akzeptiert uuids in beiden Schreibweisen', () => {
+    expect(isUuid('3f2b8c1e-9d4a-4b6f-8e2d-1a2b3c4d5e6f')).toBe(true)
+    expect(isUuid('3F2B8C1E-9D4A-4B6F-8E2D-1A2B3C4D5E6F')).toBe(true)
+  })
+
+  it('lehnt abgeschnittene oder fremde Werte ab', () => {
+    expect(isUuid('3f2b8c1e-9d4a-4b6f-8e2d-1a2b3c4d5e')).toBe(false)
+    expect(isUuid('abc')).toBe(false)
+    expect(isUuid('')).toBe(false)
+    expect(isUuid(undefined)).toBe(false)
+    expect(isUuid(null)).toBe(false)
   })
 })

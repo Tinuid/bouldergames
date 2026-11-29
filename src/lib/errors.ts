@@ -110,3 +110,35 @@ export function errorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error && err.name === 'Error' && message) return message
   return fallback
 }
+
+// ─── Ladefehler eines Screens ───────────────────────────────────────────────────────────
+
+/**
+ * Art eines Ladefehlers – entscheidet, was der Screen anbietet:
+ * - `notFound`: die Zeile gibt es nicht (mehr), z.B. gelöscht oder vom Cleanup entfernt;
+ * - `invalid`: die Id im Link ist kaputt (abgeschnitten, Tippfehler) – Postgres 22P02;
+ * - `network`: keine Verbindung – „Erneut versuchen“ statt „nicht gefunden“;
+ * - `other`: alles andere, ebenfalls mit „Erneut versuchen“.
+ * Nur `notFound` und `invalid` sind endgültig (Eintrag aus „Zuletzt gespielt“ entfernen).
+ */
+export type LoadErrorKind = 'notFound' | 'invalid' | 'network' | 'other'
+
+export function classifyLoadError(err: unknown): LoadErrorKind {
+  if (isNetworkError(err)) return 'network'
+  const code = codeOf(err)
+  if (code === 'PGRST116') return 'notFound'
+  if (code === '22P02') return 'invalid'
+  return 'other'
+}
+
+// Endgültig: erneut versuchen hilft nicht.
+export function isPermanentLoadError(kind: LoadErrorKind): boolean {
+  return kind === 'notFound' || kind === 'invalid'
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// Vorab-Prüfung einer Id aus der URL: eine kaputte Id muss nicht erst zum Server.
+export function isUuid(value: string | null | undefined): boolean {
+  return typeof value === 'string' && UUID_RE.test(value)
+}
