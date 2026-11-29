@@ -266,8 +266,10 @@ export default function GymMap() {
 
   const panZoomRef = useRef<{ zoomQ: number; fitScale: number }>({ zoomQ: 1, fitScale: 1 })
 
+  // Gibt true zurück, wenn der Tipp einen Punkt getroffen hat – dann wird ein schneller
+  // zweiter Tipp (Nachbarpunkt) nicht als Doppeltipp-Zoom gewertet (MAP-12).
   const handleTap = useCallback(
-    (p: { x: number; y: number }) => {
+    (p: { x: number; y: number }): boolean => {
       const {
         visibleDots: vd,
         adminMode: admin,
@@ -289,7 +291,7 @@ export default function GymMap() {
             setSaveError(errorMessage(err, 'Verschieben fehlgeschlagen.'))
             refresh()
           })
-        return
+        return true
       }
 
       const pxPerUnit = fitScale * zoomQ
@@ -298,20 +300,21 @@ export default function GymMap() {
       // Im Auswahlmodus sammelt ein Tipp ein bzw. wieder aus – bewusst kein
       // Detail-Sheet, sonst wäre das Tippen doppeldeutig.
       if (currentMode === 'select') {
-        if (!hit) return
+        if (!hit) return false
         setSelectedIds((prev) => {
           const next = new Set(prev)
           if (next.has(hit.id)) next.delete(hit.id)
           else next.add(hit.id)
           return next
         })
-        return
+        return true
       }
 
       // Gesetzt wird ausschließlich über das Fadenkreuz: mit dem Finger auf eine
       // freie Stelle zu zielen ist ungenau (der Finger verdeckt genau die Stelle),
       // und ein zweiter Bedienweg fürs Anlegen bringt nichts.
       setSelectedId(hit ? hit.id : null)
+      return hit != null
     },
     [adminKey, refresh],
   )

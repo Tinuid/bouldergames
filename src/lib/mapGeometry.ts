@@ -107,7 +107,12 @@ export const PAN_MARGIN = 0.7
 // festgehalten, sobald der Plan dort ganz hineinpasst (naheliegend, weil es dann ja
 // nichts mehr zu sehen gibt), ließe sich herausgezoomt kein Randpunkt in die Mitte
 // ziehen; man stößt mit dem Display gegen die Karte.
-export function clampView(view: ViewRect, content: ViewRect, fit: ViewRect, aspect: number): ViewRect {
+export function clampView(
+  view: ViewRect,
+  content: ViewRect,
+  fit: ViewRect,
+  aspect: number,
+): ViewRect {
   const w = Math.min(Math.max(view.w, fit.w / MAX_ZOOM), fit.w / MIN_ZOOM)
   const h = w / aspect
 
@@ -150,6 +155,101 @@ export function viewForAnchor(
 ): ViewRect {
   const newH = newW / aspect
   return { x: anchor.x - fracX * newW, y: anchor.y - fracY * newH, w: newW, h: newH }
+}
+
+// Bounding-Box des <svg> in Bildschirm-Pixeln.
+export interface ScreenRect {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+/**
+ * Ein Schritt einer Zwei-Finger-Geste (MAP-01): Zoom UND Verschieben in einem.
+ *
+ * Anker ist der User-Punkt unter der ALTEN Fingermitte; er landet unter der NEUEN
+ * Mitte. Ziehen beide Finger parallel, verschiebt sich die Karte also mit – und beim
+ * typischen Pinch (Daumen steht, Zeigefinger zieht) bleibt der Plan unter den Fingern
+ * kleben. Würde man den Anker aus der neuen Mitte bilden, hebt sich die Verschiebung
+ * genau auf.
+ *
+ * `limits` begrenzt die Breite VOR dem Verankern: clampView gliche eine zu große
+ * Breite um die Mitte aus statt um den Anker, und die Karte würde am Zoom-Anschlag
+ * wegdriften.
+ */
+export function pinchStep(
+  view: ViewRect,
+  prevA: Point,
+  prevB: Point,
+  a: Point,
+  b: Point,
+  rect: ScreenRect,
+  limits?: { minW: number; maxW: number },
+): ViewRect {
+  const prevDist = Math.hypot(prevA.x - prevB.x, prevA.y - prevB.y)
+  const dist = Math.hypot(a.x - b.x, a.y - b.y)
+  if (prevDist <= 0 || dist <= 0) return view
+  const prevMid = { x: (prevA.x + prevB.x) / 2, y: (prevA.y + prevB.y) / 2 }
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+  const anchor = screenToUser(view, rect, prevMid.x, prevMid.y)
+  let w = view.w * (prevDist / dist)
+  if (limits) w = Math.min(Math.max(w, limits.minW), limits.maxW)
+  return viewForAnchor(
+    anchor,
+    (mid.x - rect.left) / rect.width,
+    (mid.y - rect.top) / rect.height,
+    w,
+    view.w / view.h,
+  )
+}
+
+// Gesten-Schwellen (CSS-Pixel bzw. Millisekunden).
+// TAP_SLOP: ab dieser Bewegung wird aus einem Tippen ein Ziehen. Etwas großzügiger als
+// die 6px activationConstraint in ReorderBouldersDialog – hier ist der ganze Bildschirm
+// Ziehfläche und Finger driften beim Tippen.
+export const TAP_SLOP = 8
+export const TAP_MAX_MS = 600
+export const DOUBLE_TAP_MS = 300
+export const DOUBLE_TAP_SLOP = 30
+
+// Ein ausgewerteter Tipp. `consumed` = er hat etwas getroffen (einen Punkt ausgewählt
+// oder eingesammelt) – dann darf ein schneller zweiter Tipp KEIN Doppeltipp werden.
+export interface TapRecord {
+  x: number
+  y: number
+  t: number
+  consumed: boolean
+}
+
+export type PointerUpKind = 'none' | 'tap' | 'double'
+
+/**
+ * Was war das gerade losgelassene Ende einer Geste (MAP-12)?
+ *
+ *  - 'none': kein Tipp (bewegt, zu lang oder zwischendurch mehrere Finger)
+ *  - 'double': zweiter Tipp kurz nach und nahe bei einem ersten, der NICHTS getroffen
+ *    hat. Hat der erste einen Punkt getroffen, ist der zweite ein eigener Tipp – sonst
+ *    setzte ein schnelles Antippen zweier Nachbarpunkte die Karte auf die
+ *    Gesamtansicht zurück, statt den zweiten auszuwählen.
+ *  - 'tap': alles andere, was ein Tipp ist.
+ */
+export function classifyPointerUp(
+  gesture: { everMulti: boolean; maxMove: number; durationMs: number },
+  up: { x: number; y: number; t: number },
+  prev: TapRecord | null,
+): PointerUpKind {
+  const isTap = !gesture.everMulti && gesture.maxMove <= TAP_SLOP && gesture.durationMs < TAP_MAX_MS
+  if (!isTap) return 'none'
+  if (
+    prev != null &&
+    !prev.consumed &&
+    up.t - prev.t < DOUBLE_TAP_MS &&
+    Math.hypot(up.x - prev.x, up.y - prev.y) < DOUBLE_TAP_SLOP
+  ) {
+    return 'double'
+  }
+  return 'tap'
 }
 
 // Pixel pro SVG-User-Einheit.

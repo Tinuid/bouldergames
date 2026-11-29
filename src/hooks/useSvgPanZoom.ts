@@ -1,26 +1,25 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
+  DOUBLE_TAP_MS,
   MAX_ZOOM,
   MIN_ZOOM,
+  TAP_SLOP,
   clampView,
+  classifyPointerUp,
   coverView,
   fitView,
+  pinchStep,
   quantizeZoom,
   scaleOf,
   screenToUser,
   viewForAnchor,
   zoomOf,
   type Point,
+  type TapRecord,
   type ViewRect,
 } from '../lib/mapGeometry'
 
-// Bewegungs-Schwelle in CSS-Pixeln, ab der aus einem Tippen ein Ziehen wird.
-// Etwas großzügiger als die 6px activationConstraint in ReorderBouldersDialog –
-// hier ist der ganze Bildschirm Ziehfläche und Finger driften beim Tippen.
-const TAP_SLOP = 8
-const TAP_MAX_MS = 600
-const DOUBLE_TAP_MS = 300
-const DOUBLE_TAP_SLOP = 30
+// Tipp-/Doppeltipp-Schwellen liegen in mapGeometry (classifyPointerUp, getestet).
 const LONG_PRESS_MS = 450
 const DOUBLE_TAP_ZOOM = 3
 const ANIM_MS = 220
@@ -37,8 +36,14 @@ interface Options {
   content: ViewRect
   // Blockiert alle Gesten – z.B. während ein Punkt anders gehandhabt wird.
   disabled?: boolean
-  // Tippen (keine Bewegung, ein Finger) an einer Position im User-Space.
-  onTap?: (p: Point) => void
+  // Tippen (keine Bewegung, ein Finger) an einer Position im User-Space. Gibt der
+  // Handler true zurück, hat der Tipp etwas getroffen – ein schneller zweiter Tipp
+  // ist dann ein eigener Tipp und kein Doppeltipp (MAP-12).
+  onTap?: (p: Point) => boolean | void
+  // Tipps erst nach DOUBLE_TAP_MS melden, und nur, wenn sie nicht Teil eines Doppeltipps
+  // sind und keine weitere Geste dazwischenkommt. Für Tipps, die etwas SCHREIBEN (neue
+  // Position beim Verschieben): sonst schriebe schon der erste Tipp eines Doppeltipps.
+  deferTap?: boolean
   // Langes Drücken ohne Bewegung. In Etappe 1 ungenutzt, Aufhänger für später.
   onLongPress?: (p: Point) => void
 }
@@ -58,7 +63,13 @@ interface Options {
  *    Damit ist preserveAspectRatio die Identität (kein Letterboxing) und die
  *    Umrechnung Bildschirm ⇄ User bleibt eine simple Affine.
  */
-export function useSvgPanZoom({ content, disabled = false, onTap, onLongPress }: Options) {
+export function useSvgPanZoom({
+  content,
+  disabled = false,
+  onTap,
+  onLongPress,
+  deferTap = false,
+}: Options) {
   const svgRef = useRef<SVGSVGElement>(null)
 
   // Wahrheit über den aktuellen Ausschnitt. Der State ist nur die zuletzt
@@ -81,10 +92,16 @@ export function useSvgPanZoom({ content, disabled = false, onTap, onLongPress }:
   // Gestenzustand
   const pointersRef = useRef(new Map<number, { x: number; y: number }>())
   const lastPanRef = useRef<{ x: number; y: number } | null>(null)
-  const pinchRef = useRef<{ dist: number } | null>(null)
   const gestureRef = useRef({ startX: 0, startY: 0, startedAt: 0, maxMove: 0, everMulti: false })
-  const lastTapRef = useRef<{ x: number; y: number; t: number } | null>(null)
+  const lastTapRef = useRef<TapRecord | null>(null)
   const longPressRef = useRef(0)
+  // Zurückgehaltener Tipp (deferTap): feuert nach DOUBLE_TAP_MS, sofern bis dahin keine
+  // neue Geste beginnt. `timer` = 0, sobald eine neue Geste ihn angehalten hat.
+  const pendingTapRef = useRef<{ p: Point; timer: number } | null>(null)
+  const onTapRef = useRef(onTap)
+  onTapRef.current = onTap
+  const deferTapRef = useRef(deferTap)
+  deferTapRef.current = deferTap
 
   const reducedMotion =
     typeof window !== 'undefined' &&
@@ -188,9 +205,19 @@ export function useSvgPanZoom({ content, disabled = false, onTap, onLongPress }:
         animRef.current = 0
       }
       window.clearTimeout(longPressRef.current)
+      if (pendingTapRef.current) window.clearTimeout(pendingTapRef.current.timer)
+      pendingTapRef.current = null
     },
     [],
   )
+
+  // Wird das Zurückhalten abgeschaltet (Verschieben abgebrochen, Modus gewechselt),
+  // verfällt ein noch wartender Tipp – er war für den alten Zustand gemeint.
+  useEffect(() => {
+    if (deferTap) return
+    if (pendingTapRef.current) window.clearTimeout(pendingTapRef.current.timer)
+    pendingTapRef.current = null
+  }, [deferTap])
 
   const toUser = useCallback(
     (clientX: number, clientY: number): Point =>
@@ -261,7 +288,10 @@ export function useSvgPanZoom({ content, disabled = false, onTap, onLongPress }:
   // 0.32 = oberes Drittel), damit ein aufgeklapptes Sheet ihn nicht verdeckt.
   const focusOn = useCallback(
     (p: Point, opts?: { zoom?: number; bias?: number; animate?: boolean }) => {
-      const z = Math.min(Math.max(opts?.zoom ?? zoomOf(fitRef.current, viewRef.current), MIN_ZOOM), MAX_ZOOM)
+      const z = Math.min(
+        Math.max(opts?.zoom ?? zoomOf(fitRef.current, viewRef.current), MIN_ZOOM),
+        MAX_ZOOM,
+      )
       const w = fitRef.current.w / z
       const next = viewForAnchor(p, 0.5, opts?.bias ?? 0.5, w, aspectRef.current)
       if (opts?.animate ?? true) animateTo(next)
@@ -302,10 +332,24 @@ export function useSvgPanZoom({ content, disabled = false, onTap, onLongPress }:
   const endGesture = useCallback(() => {
     pointersRef.current.clear()
     lastPanRef.current = null
-    pinchRef.current = null
     window.clearTimeout(longPressRef.current)
     setIsGesturing(false)
     setView(viewRef.current)
+  }, [])
+
+  const dropPendingTap = useCallback(() => {
+    if (pendingTapRef.current) window.clearTimeout(pendingTapRef.current.timer)
+    pendingTapRef.current = null
+  }, [])
+
+  // Nach jeder Änderung der Fingerzahl die Referenzen neu aufsetzen (MAP-13): bleibt ein
+  // Finger, setzt der Pan an seiner AKTUELLEN Position an (sonst spränge die Karte um
+  // die Differenz bzw. hinge nach pointercancel ohne Referenz). Der Pinch braucht nichts:
+  // pinchStep rechnet immer mit den gerade gespeicherten Positionen des Paars, ein
+  // veralteter Fingerabstand (3 → 2 Finger) kann also nicht stehen bleiben.
+  const resyncGesture = useCallback(() => {
+    const pointers = [...pointersRef.current.values()]
+    lastPanRef.current = pointers.length === 1 ? { ...pointers[0] } : null
   }, [])
 
   const onPointerDown = useCallback(
@@ -314,6 +358,12 @@ export function useSvgPanZoom({ content, disabled = false, onTap, onLongPress }:
       if (animRef.current) {
         cancelAnimationFrame(animRef.current)
         animRef.current = 0
+      }
+      // Ein zurückgehaltener Tipp wird angehalten: was jetzt beginnt, entscheidet beim
+      // Loslassen, ob er verfällt (Doppeltipp, Ziehen) oder ersetzt wird (neuer Tipp).
+      if (pendingTapRef.current?.timer) {
+        window.clearTimeout(pendingTapRef.current.timer)
+        pendingTapRef.current.timer = 0
       }
       // WebKit hat setPointerCapture auf SVG-Elementen zeitweise mit einer
       // Ausnahme quittiert. Ohne try/catch bräche der Handler an dieser Stelle ab
@@ -348,8 +398,6 @@ export function useSvgPanZoom({ content, disabled = false, onTap, onLongPress }:
       } else {
         gestureRef.current.everMulti = true
         window.clearTimeout(longPressRef.current)
-        const [a, b] = [...pointersRef.current.values()]
-        pinchRef.current = { dist: Math.hypot(a.x - b.x, a.y - b.y) }
         lastPanRef.current = null
       }
     },
@@ -360,6 +408,9 @@ export function useSvgPanZoom({ content, disabled = false, onTap, onLongPress }:
     (e: React.PointerEvent<SVGSVGElement>) => {
       if (disabled) return
       if (!pointersRef.current.has(e.pointerId)) return
+      // Die bisherigen Positionen VOR dem Überschreiben festhalten – der Pinch
+      // verankert an der alten Fingermitte (MAP-01).
+      const before = [...pointersRef.current.values()]
       pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
 
       const g = gestureRef.current
@@ -368,25 +419,14 @@ export function useSvgPanZoom({ content, disabled = false, onTap, onLongPress }:
       const rect = rectRef.current
       const pointers = [...pointersRef.current.values()]
 
-      if (pointers.length >= 2 && pinchRef.current) {
-        const [a, b] = pointers
-        const dist = Math.hypot(a.x - b.x, a.y - b.y)
-        if (dist <= 0) return
-        const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-        // Ankerpunkt ist der User-Punkt unter der bisherigen Fingermitte; er soll
-        // unter der neuen Mitte liegen bleiben – das erledigt Zoom und
-        // Zwei-Finger-Verschieben in einem Schritt.
-        const anchor = toUser(mid.x, mid.y)
-        const newW = viewRef.current.w * (pinchRef.current.dist / dist)
-        pinchRef.current = { dist }
+      if (pointers.length >= 2) {
+        // Gezählt werden die ersten beiden Finger; bewegt sich nur ein dritter, bleibt
+        // das Paar unverändert und pinchStep ändert nichts.
         applyView(
-          viewForAnchor(
-            anchor,
-            (mid.x - rect.left) / rect.width,
-            (mid.y - rect.top) / rect.height,
-            Math.min(Math.max(newW, fitRef.current.w / MAX_ZOOM), fitRef.current.w / MIN_ZOOM),
-            aspectRef.current,
-          ),
+          pinchStep(viewRef.current, before[0], before[1], pointers[0], pointers[1], rect, {
+            minW: fitRef.current.w / MAX_ZOOM,
+            maxW: fitRef.current.w / MIN_ZOOM,
+          }),
         )
         return
       }
@@ -401,7 +441,7 @@ export function useSvgPanZoom({ content, disabled = false, onTap, onLongPress }:
       })
       lastPanRef.current = { x: e.clientX, y: e.clientY }
     },
-    [applyView, disabled, toUser],
+    [applyView, disabled],
   )
 
   const onPointerUp = useCallback(
@@ -410,51 +450,67 @@ export function useSvgPanZoom({ content, disabled = false, onTap, onLongPress }:
       pointersRef.current.delete(e.pointerId)
       window.clearTimeout(longPressRef.current)
 
-      const g = gestureRef.current
-      const wasTap =
-        !g.everMulti && g.maxMove <= TAP_SLOP && performance.now() - g.startedAt < TAP_MAX_MS
-
-      if (pointersRef.current.size === 0) {
-        if (wasTap) {
-          const now = performance.now()
-          const prev = lastTapRef.current
-          const isDouble =
-            prev != null &&
-            now - prev.t < DOUBLE_TAP_MS &&
-            Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < DOUBLE_TAP_SLOP
-
-          if (isDouble) {
-            lastTapRef.current = null
-            const p = toUser(e.clientX, e.clientY)
-            const zoom = zoomOf(fitRef.current, viewRef.current)
-            if (zoom < 2.5) zoomTo(DOUBLE_TAP_ZOOM, p, true)
-            else reset(true)
-          } else {
-            lastTapRef.current = { x: e.clientX, y: e.clientY, t: now }
-            onTap?.(toUser(e.clientX, e.clientY))
-          }
-        }
-        endGesture()
-      } else if (pointersRef.current.size === 1) {
-        // Vom Pinch zurück auf einen Finger: Pan-Referenz neu setzen, sonst
-        // springt die Karte um die Differenz.
-        const [only] = [...pointersRef.current.values()]
-        lastPanRef.current = { ...only }
-        pinchRef.current = null
+      if (pointersRef.current.size > 0) {
+        resyncGesture()
+        return
       }
+
+      const g = gestureRef.current
+      const now = performance.now()
+      const kind = classifyPointerUp(
+        { everMulti: g.everMulti, maxMove: g.maxMove, durationMs: now - g.startedAt },
+        { x: e.clientX, y: e.clientY, t: now },
+        lastTapRef.current,
+      )
+      // Ein angehaltener Tipp verfällt in jedem Fall: Doppeltipp und Ziehen heben ihn
+      // auf, ein neuer Tipp ersetzt ihn (der letzte gewinnt).
+      dropPendingTap()
+
+      if (kind === 'double') {
+        lastTapRef.current = null
+        const p = toUser(e.clientX, e.clientY)
+        const zoom = zoomOf(fitRef.current, viewRef.current)
+        if (zoom < 2.5) zoomTo(DOUBLE_TAP_ZOOM, p, true)
+        else reset(true)
+      } else if (kind === 'tap') {
+        const p = toUser(e.clientX, e.clientY)
+        if (deferTapRef.current) {
+          // Gilt als "nichts getroffen": ein schneller zweiter Tipp wird zum Doppeltipp
+          // und hebt diesen auf.
+          lastTapRef.current = { x: e.clientX, y: e.clientY, t: now, consumed: false }
+          const pending = { p, timer: 0 }
+          pending.timer = window.setTimeout(() => {
+            if (pendingTapRef.current !== pending) return
+            pendingTapRef.current = null
+            onTapRef.current?.(p)
+          }, DOUBLE_TAP_MS)
+          pendingTapRef.current = pending
+        } else {
+          const consumed = onTapRef.current?.(p) === true
+          lastTapRef.current = { x: e.clientX, y: e.clientY, t: now, consumed }
+        }
+      }
+      endGesture()
     },
-    [endGesture, onTap, reset, toUser, zoomTo],
+    [dropPendingTap, endGesture, reset, resyncGesture, toUser, zoomTo],
   )
 
   // pointercancel MUSS wie pointerup aufräumen: iOS feuert es großzügig (Edge-Swipe,
   // eingehender Anruf). Bleibt ein Geist-Pointer in der Map, hängt die Karte
-  // dauerhaft im Pinch-Modus.
+  // dauerhaft im Pinch-Modus. Ein abgebrochener Zeiger ist nie ein Tipp.
   const onPointerCancel = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
+      if (!pointersRef.current.has(e.pointerId)) return
       pointersRef.current.delete(e.pointerId)
-      if (pointersRef.current.size === 0) endGesture()
+      window.clearTimeout(longPressRef.current)
+      if (pointersRef.current.size > 0) {
+        resyncGesture()
+        return
+      }
+      dropPendingTap()
+      endGesture()
     },
-    [endGesture],
+    [dropPendingTap, endGesture, resyncGesture],
   )
 
   // Wheel/Trackpad nativ binden: Reacts onWheel wird passiv registriert, dort

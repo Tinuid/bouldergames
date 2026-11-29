@@ -1,8 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import {
+  DOUBLE_TAP_MS,
+  DOUBLE_TAP_SLOP,
   MAX_ZOOM,
   MIN_ZOOM,
+  TAP_MAX_MS,
+  TAP_SLOP,
   clampView,
+  classifyPointerUp,
   coverView,
   dotRadius,
   fitView,
@@ -10,6 +15,7 @@ import {
   labelSize,
   nearestDot,
   PAN_MARGIN,
+  pinchStep,
   quantizeZoom,
   separateOverlaps,
   screenToUser,
@@ -52,8 +58,7 @@ describe('coverView', () => {
       expect(cover.w).toBeLessThanOrEqual(CONTENT.w + 1e-9)
       expect(cover.h).toBeLessThanOrEqual(CONTENT.h + 1e-9)
       // Eine der beiden Achsen schöpft den Grundriss genau aus.
-      const füllt =
-        Math.abs(cover.w - CONTENT.w) < 1e-9 || Math.abs(cover.h - CONTENT.h) < 1e-9
+      const füllt = Math.abs(cover.w - CONTENT.w) < 1e-9 || Math.abs(cover.h - CONTENT.h) < 1e-9
       expect(füllt).toBe(true)
     }
   })
@@ -77,7 +82,12 @@ describe('clampView', () => {
     const tooFarOut = clampView({ ...fit, w: fit.w * 10, h: fit.h * 10 }, CONTENT, fit, PORTRAIT)
     expect(zoomOf(fit, tooFarOut)).toBeCloseTo(MIN_ZOOM, 9)
 
-    const tooFarIn = clampView({ x: 500, y: 400, w: fit.w / 100, h: fit.h / 100 }, CONTENT, fit, PORTRAIT)
+    const tooFarIn = clampView(
+      { x: 500, y: 400, w: fit.w / 100, h: fit.h / 100 },
+      CONTENT,
+      fit,
+      PORTRAIT,
+    )
     expect(zoomOf(fit, tooFarIn)).toBeCloseTo(MAX_ZOOM, 9)
   })
 
@@ -302,5 +312,121 @@ describe('separateOverlaps', () => {
     // Fehlen 2 Einheiten, wandert jeder Punkt nur je eine.
     expect(Math.abs(out.get('a')!.x - 399)).toBeLessThan(0.01)
     expect(Math.abs(out.get('b')!.x - 419)).toBeLessThan(0.01)
+  })
+})
+
+describe('pinchStep', () => {
+  // 200×400 px Container über einem 400×800-Ausschnitt: 0,5 px pro User-Einheit.
+  const view: ViewRect = { x: 0, y: 0, w: 400, h: 800 }
+  const rect = { left: 10, top: 20, width: 200, height: 400 }
+  const userAt = (v: ViewRect, px: { x: number; y: number }) => screenToUser(v, rect, px.x, px.y)
+
+  it('verschiebt die Karte beim parallelen Zug zweier Finger (MAP-01)', () => {
+    const next = pinchStep(
+      view,
+      { x: 60, y: 120 },
+      { x: 160, y: 120 },
+      { x: 80, y: 150 },
+      { x: 180, y: 150 },
+      rect,
+    )
+    expect(next.w).toBeCloseTo(400, 9)
+    expect(next.h).toBeCloseTo(800, 9)
+    // 20 px nach rechts, 30 px nach unten ⇒ der Ausschnitt wandert um 40/60 Einheiten zurück.
+    expect(next.x).toBeCloseTo(-40, 9)
+    expect(next.y).toBeCloseTo(-60, 9)
+  })
+
+  it('hält den Plan unter den Fingern: alte Mitte landet unter der neuen', () => {
+    const prevA = { x: 40, y: 100 }
+    const prevB = { x: 120, y: 260 }
+    const a = { x: 30, y: 140 }
+    const b = { x: 170, y: 300 }
+    const next = pinchStep(view, prevA, prevB, a, b, rect)
+    const before = userAt(view, { x: (prevA.x + prevB.x) / 2, y: (prevA.y + prevB.y) / 2 })
+    const after = userAt(next, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+    expect(after.x).toBeCloseTo(before.x, 9)
+    expect(after.y).toBeCloseTo(before.y, 9)
+  })
+
+  it('zoomt um die Fingermitte, wenn beide Finger symmetrisch auseinandergehen', () => {
+    const mid = { x: 110, y: 220 }
+    const anchor = userAt(view, mid)
+    const next = pinchStep(
+      view,
+      { x: 100, y: 220 },
+      { x: 120, y: 220 },
+      { x: 90, y: 220 },
+      { x: 130, y: 220 },
+      rect,
+    )
+    // Doppelter Abstand ⇒ halbe Breite (doppelter Zoom), Seitenverhältnis bleibt.
+    expect(next.w).toBeCloseTo(200, 9)
+    expect(next.w / next.h).toBeCloseTo(view.w / view.h, 9)
+    const after = userAt(next, mid)
+    expect(after.x).toBeCloseTo(anchor.x, 9)
+    expect(after.y).toBeCloseTo(anchor.y, 9)
+  })
+
+  it('begrenzt die Breite vor dem Verankern – kein Wegdriften am Zoom-Anschlag', () => {
+    const mid = { x: 110, y: 220 }
+    const anchor = userAt(view, mid)
+    const next = pinchStep(
+      view,
+      { x: 105, y: 220 },
+      { x: 115, y: 220 },
+      { x: 10, y: 220 },
+      { x: 210, y: 220 },
+      rect,
+      { minW: 300, maxW: 1000 },
+    )
+    expect(next.w).toBeCloseTo(300, 9)
+    const after = userAt(next, mid)
+    expect(after.x).toBeCloseTo(anchor.x, 9)
+    expect(after.y).toBeCloseTo(anchor.y, 9)
+  })
+
+  it('lässt den Ausschnitt bei Fingerabstand 0 unverändert', () => {
+    const p = { x: 50, y: 50 }
+    expect(pinchStep(view, p, p, { x: 60, y: 60 }, { x: 70, y: 70 }, rect)).toBe(view)
+  })
+})
+
+describe('classifyPointerUp', () => {
+  const quick = { everMulti: false, maxMove: 0, durationMs: 80 }
+  const up = { x: 100, y: 100, t: 1000 }
+
+  it('erkennt Ziehen, Mehrfinger-Gesten und zu langes Drücken nicht als Tipp', () => {
+    expect(classifyPointerUp({ ...quick, maxMove: TAP_SLOP + 1 }, up, null)).toBe('none')
+    expect(classifyPointerUp({ ...quick, everMulti: true }, up, null)).toBe('none')
+    expect(classifyPointerUp({ ...quick, durationMs: TAP_MAX_MS }, up, null)).toBe('none')
+  })
+
+  it('wertet einen einzelnen Tipp als Tipp', () => {
+    expect(classifyPointerUp(quick, up, null)).toBe('tap')
+  })
+
+  it('wertet einen schnellen zweiten Tipp nach einem Fehltipp als Doppeltipp', () => {
+    const prev = { x: 110, y: 95, t: up.t - DOUBLE_TAP_MS + 1, consumed: false }
+    expect(classifyPointerUp(quick, up, prev)).toBe('double')
+  })
+
+  it('wertet den zweiten Tipp als eigenen Tipp, wenn der erste einen Punkt traf (MAP-12)', () => {
+    const prev = { x: 110, y: 95, t: up.t - 100, consumed: true }
+    expect(classifyPointerUp(quick, up, prev)).toBe('tap')
+  })
+
+  it('wertet zu späte oder zu weit entfernte zweite Tipps als eigene Tipps', () => {
+    expect(
+      classifyPointerUp(quick, up, { x: 100, y: 100, t: up.t - DOUBLE_TAP_MS, consumed: false }),
+    ).toBe('tap')
+    expect(
+      classifyPointerUp(quick, up, {
+        x: 100 + DOUBLE_TAP_SLOP,
+        y: 100,
+        t: up.t - 50,
+        consumed: false,
+      }),
+    ).toBe('tap')
   })
 })
