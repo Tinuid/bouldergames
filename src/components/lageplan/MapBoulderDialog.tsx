@@ -143,7 +143,7 @@ export default function MapBoulderDialog({
         </div>
 
         <div className="mb-[11px] mt-[18px] font-display text-[13px] font-semibold text-muted">
-          Schwierigkeit <span className="font-medium text-faint">(Pflicht)</span>
+          Schwierigkeit <span className="font-medium text-muted">(Pflicht)</span>
         </div>
         <DifficultyPicker value={difficulty} onChange={setDifficulty} required />
 
@@ -168,7 +168,7 @@ export default function MapBoulderDialog({
 
         <div className="mb-[11px] mt-[18px] font-display text-[13px] font-semibold text-muted">
           Bereich{' '}
-          <span className="font-medium text-faint">
+          <span className="font-medium text-muted">
             {suggestedArea && !isEdit ? '(aus der Position ermittelt)' : '(optional)'}
           </span>
         </div>
@@ -187,7 +187,7 @@ export default function MapBoulderDialog({
         {area && <p className="mt-2 text-[13px] text-muted">{areaLabel(area)}</p>}
 
         <div className="mb-[11px] mt-[18px] font-display text-[13px] font-semibold text-muted">
-          Foto <span className="font-medium text-faint">(optional)</span>
+          Foto <span className="font-medium text-muted">(optional)</span>
         </div>
         <PhotoField
           file={image}

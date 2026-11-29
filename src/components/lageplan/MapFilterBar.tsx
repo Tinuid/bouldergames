@@ -99,7 +99,7 @@ export default function MapFilterBar({
           {filtering && (
             <button
               type="button"
-              className="text-[12px] font-semibold text-accent"
+              className="text-[12px] font-semibold text-accent-text"
               onClick={() => onChange(EMPTY_FILTER)}
             >
               Zurücksetzen

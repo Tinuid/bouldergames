@@ -15,11 +15,13 @@
   --border: #e4decf; /* Haarlinien / Trenner */
   --border-strong: #d6cebb; /* Stärkere Ränder (Inputs, Controls) */
   --ink: #221f19; /* Primärtext (warmes Fast-Schwarz) */
-  --muted: #8c8576; /* Sekundärtext */
-  --faint: #b6ae9e; /* Tertiärtext, Section-Labels, Chevrons */
-  --accent: #e2522a; /* Primär-Akzent (Signal-Vermilion) */
+  /* Kontraste nach WCAG AA (≥ 4,5:1 für Schrift), geprüft in src/lib/colors.test.ts. */
+  --muted: #655e50; /* Sekundärtext, Section-Labels, Placeholder (≥ 4,5:1 auf bg/surface-1..3) */
+  --faint: #b6ae9e; /* NUR Deko: Chevrons, Trennpunkte, Zier-Icons – nie für lesbaren Text */
+  --accent: #c4441f; /* Primär-Akzent als Fläche/Rand (Weiß darauf ≥ 4,5:1) */
+  --accent-text: #a8361a; /* Akzent als Schriftfarbe (Klasse text-accent-text) */
   --accent-ink: #ffffff; /* Text/Icon auf Akzentflächen */
-  --accent-soft: rgba(226, 82, 42, 0.12); /* getönte Akzentflächen */
+  --accent-soft: rgba(196, 68, 31, 0.12); /* getönte Akzentflächen */
   --ok: #1e8a52; /* Erfolg (aktives „Top", positive Punkte, „du") */
   --ok-soft: rgba(30, 138, 82, 0.12);
   --bad: #c23b3b; /* Gefahr (aktives „Nicht", negative Punkte, Löschen) */
@@ -85,7 +87,7 @@ body {
   /* ─────────── Inputs / Labels ─────────── */
   .input {
     @apply w-full rounded-sm2 border border-border-strong bg-surface px-4 py-[15px] text-base
-      text-ink outline-none transition placeholder:text-faint
+      text-ink outline-none transition placeholder:text-muted
       focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-soft)];
   }
   .label {
@@ -101,7 +103,7 @@ body {
   }
   .panel-title,
   .section-label {
-    @apply font-display text-[12px] font-bold uppercase tracking-[0.13em] text-faint;
+    @apply font-display text-[12px] font-bold uppercase tracking-[0.13em] text-muted;
   }
 
   /* ─────────── Segmented control ─────────── */
@@ -144,7 +146,7 @@ body {
   .code-chip {
     @apply cursor-pointer rounded-sm2 border border-border-strong bg-surface-2 px-4 py-[11px]
       font-num text-[19px] font-bold tracking-[0.22em] text-ink transition
-      hover:border-accent hover:text-accent;
+      hover:border-accent hover:text-accent-text;
   }
 
   /* ─────────── Bottom-Sheet ─────────── */

@@ -84,26 +84,56 @@ export function colorSlug(name: string): string {
     .replace(/[^a-z0-9]+/g, '-')
 }
 
-// Relative Helligkeit (0–1) eines Hex-Farbwerts, gewichtet nach sRGB-Wahrnehmung.
-function luminance(hex: string): number {
+// Primärtext-Farbe (--ink in src/index.css). Hier als Hex, weil der Kontrast gerechnet wird;
+// der Token-Test in colors.test.ts hält beide Werte gleich.
+export const INK_HEX = '#221f19'
+const WHITE_HEX = '#ffffff'
+
+// Relative Luminanz nach WCAG 2.x (sRGB linearisiert, 0–1).
+export function relativeLuminance(hex: string): number {
   const h = hex.replace('#', '')
-  const r = parseInt(h.slice(0, 2), 16) / 255
-  const g = parseInt(h.slice(2, 4), 16) / 255
-  const b = parseInt(h.slice(4, 6), 16) / 255
-  return 0.299 * r + 0.587 * g + 0.114 * b
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = parseInt(h.slice(i, i + 2), 16) / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
-// Textfarbe für Beschriftungen AUF einem Farbpunkt (Grad-Zahl auf dem Karten-Dot).
-// Bei Zweiton zählt der Mittelwert beider Hälften, weil die Zahl über beiden liegt.
-export function colorInk(name: string | null | undefined): string {
+// Kontrastverhältnis nach WCAG (1–21).
+export function contrastRatio(a: string, b: string): number {
+  const la = relativeLuminance(a)
+  const lb = relativeLuminance(b)
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+}
+
+// Schlechtester Kontrast einer Schriftfarbe über alle Stops: bei Zweiton liegt die Zahl über
+// beiden Hälften, darum zählt die schwächere.
+function worstContrast(text: string, stops: readonly string[]): number {
+  return Math.min(...stops.map((s) => contrastRatio(text, s)))
+}
+
+// Unterhalb davon trägt die Ziffer allein nicht; der Halo muss kräftiger werden.
+const WEAK_CONTRAST = 3
+
+function inkChoice(name: string | null | undefined): { ink: boolean; contrast: number } {
   const stops = colorStops(name)
-  const avg = stops.reduce((sum, s) => sum + luminance(s), 0) / stops.length
-  return avg > 0.62 ? 'var(--ink)' : '#ffffff'
+  const ink = worstContrast(INK_HEX, stops)
+  const white = worstContrast(WHITE_HEX, stops)
+  return ink >= white ? { ink: true, contrast: ink } : { ink: false, contrast: white }
 }
 
-// Gegenfarbe zu colorInk – für den Halo (paint-order: stroke fill) unter der Zahl.
+// Textfarbe für Beschriftungen AUF einem Farbpunkt (Grad-Zahl auf dem Karten-Dot): Tinte oder
+// Weiß, je nachdem, was nach WCAG den höheren Kontrast hat (bei Zweiton der schlechtere Stop).
+export function colorInk(name: string | null | undefined): string {
+  return inkChoice(name).ink ? 'var(--ink)' : WHITE_HEX
+}
+
+// Gegenfarbe zu colorInk – für den Halo (paint-order: stroke fill) unter der Zahl. Reicht der
+// Kontrast der Ziffer selbst nicht (Zweiton mit Schwarz), wird der dunkle Halo kräftiger.
 export function colorInkHalo(name: string | null | undefined): string {
-  return colorInk(name) === 'var(--ink)' ? '#ffffff' : 'rgba(0,0,0,0.35)'
+  const { ink, contrast } = inkChoice(name)
+  if (ink) return WHITE_HEX
+  return contrast < WEAK_CONTRAST ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.35)'
 }
 
 // SVG-Füllung für einen Farbpunkt: Vollton direkt als Hex, Zweiton als Verweis auf

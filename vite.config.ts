@@ -41,6 +41,9 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     // Reine Logik-Tests: kein DOM nötig. Wer localStorage braucht, stubbt es (vi.stubGlobal).
     environment: 'node',
+    // colors.test.ts liest index.css per ?raw (Token-Kontraste); ohne diesen Eintrag liefert
+    // Vitest für CSS-Dateien einen leeren String.
+    css: { include: [/src\/index\.css/] },
     globals: true,
   },
 })

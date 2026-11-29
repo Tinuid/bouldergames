@@ -21,7 +21,7 @@ import { useDialogEscape } from '../hooks/useDialogEscape'
 
 // Status -> Anzeige-Label + Badge-Klassen. 'open' kommt hier nicht vor (wird ausgefiltert).
 const STATUS_META: Record<Exclude<ResultStatus, 'open'>, { label: string; cls: string }> = {
-  flash: { label: STATUS_LABELS.flash, cls: 'bg-accent-soft text-accent' },
+  flash: { label: STATUS_LABELS.flash, cls: 'bg-accent-soft text-accent-text' },
   top: { label: STATUS_LABELS.top, cls: 'bg-ok-soft text-ok' },
   fail: { label: STATUS_LABELS.fail, cls: 'bg-bad-soft text-bad' },
 }
@@ -82,7 +82,7 @@ function ResultCell({
   showAttempts: boolean
 }) {
   if (!result || result.status === 'open') {
-    return <div className="flex items-center justify-center text-[15px] text-faint">–</div>
+    return <div className="flex items-center justify-center text-[15px] text-muted">–</div>
   }
   return (
     <div className="flex flex-col items-center gap-0.5 text-center">

@@ -22,6 +22,8 @@ export default {
         accent: {
           DEFAULT: 'var(--accent)',
           ink: 'var(--accent-ink)',
+          // Akzent als Schriftfarbe: dunkler als --accent, damit kleine Schrift 4,5:1 erreicht.
+          text: 'var(--accent-text)',
           soft: 'var(--accent-soft)',
         },
         ok: {

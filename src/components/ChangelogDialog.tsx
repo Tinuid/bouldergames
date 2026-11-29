@@ -27,7 +27,7 @@ export default function ChangelogDialog({ open, onClose }: { open: boolean; onCl
             <section key={entry.version}>
               <h3 className="font-display text-[15px] font-bold tracking-[-0.01em]">
                 Version {entry.version}
-                <span className="ml-2 text-[12.5px] font-normal text-faint">{entry.date}</span>
+                <span className="ml-2 text-[12.5px] font-normal text-muted">{entry.date}</span>
               </h3>
               <p className="mt-1 whitespace-pre-line text-[13.5px] leading-relaxed text-muted">
                 {entry.text}

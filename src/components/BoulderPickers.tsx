@@ -194,7 +194,7 @@ export function PhotoField({
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
-            className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm2 border border-border-strong bg-surface-2 px-2 py-3.5 text-[13.5px] font-semibold text-ink transition hover:border-accent hover:text-accent active:scale-[0.97]"
+            className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm2 border border-border-strong bg-surface-2 px-2 py-3.5 text-[13.5px] font-semibold text-ink transition hover:border-accent hover:text-accent-text active:scale-[0.97]"
             onClick={() => cameraInputRef.current?.click()}
           >
             <Camera className="text-[17px]" />
@@ -202,7 +202,7 @@ export function PhotoField({
           </button>
           <button
             type="button"
-            className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm2 border border-border-strong bg-surface-2 px-2 py-3.5 text-[13.5px] font-semibold text-ink transition hover:border-accent hover:text-accent active:scale-[0.97]"
+            className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm2 border border-border-strong bg-surface-2 px-2 py-3.5 text-[13.5px] font-semibold text-ink transition hover:border-accent hover:text-accent-text active:scale-[0.97]"
             onClick={() => galleryInputRef.current?.click()}
           >
             <Picture className="text-[17px]" />

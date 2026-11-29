@@ -197,7 +197,7 @@ export default function CreateSession() {
       <p className="mb-5 text-[15px] text-muted">
         Modus: <strong className="font-semibold text-ink">{gameModeInfo(chosenMode).title}</strong>
         {' · '}
-        <button type="button" onClick={backToModeStep} className="font-semibold text-accent">
+        <button type="button" onClick={backToModeStep} className="font-semibold text-accent-text">
           ändern
         </button>
       </p>

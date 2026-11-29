@@ -25,7 +25,7 @@ const RANK_CLASSES = [
 
 // Status -> Anzeige-Label + Badge-Klassen. 'open' kommt hier nicht vor (wird ausgefiltert).
 const STATUS_META: Record<Exclude<ResultStatus, 'open'>, { label: string; cls: string }> = {
-  flash: { label: STATUS_LABELS.flash, cls: 'bg-accent-soft text-accent' },
+  flash: { label: STATUS_LABELS.flash, cls: 'bg-accent-soft text-accent-text' },
   top: { label: STATUS_LABELS.top, cls: 'bg-ok-soft text-ok' },
   fail: { label: STATUS_LABELS.fail, cls: 'bg-bad-soft text-bad' },
 }
@@ -167,7 +167,7 @@ export default function BoulderRanking({
                   className={`flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full font-num text-[14px] font-bold ${
                     row.rank != null
                       ? (RANK_CLASSES[row.rank - 1] ?? 'bg-surface-3 text-ink')
-                      : 'bg-surface-2 text-faint'
+                      : 'bg-surface-2 text-muted'
                   }`}
                 >
                   {row.rank ?? '–'}
@@ -189,7 +189,7 @@ export default function BoulderRanking({
                       )}
                     </div>
                   ) : (
-                    <div className="mt-0.5 text-[12px] text-faint">noch nicht versucht</div>
+                    <div className="mt-0.5 text-[12px] text-muted">noch nicht versucht</div>
                   )}
                 </div>
                 <span className="font-num text-[24px] font-bold leading-none tabular-nums">

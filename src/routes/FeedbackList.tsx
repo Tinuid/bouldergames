@@ -130,10 +130,10 @@ export default function FeedbackList() {
               <div className="mb-1 flex items-baseline justify-between gap-3">
                 <span className="font-display font-bold">{f.name}</span>
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="text-xs text-faint">{formatDateTime(f.created_at)}</span>
+                  <span className="text-xs text-muted">{formatDateTime(f.created_at)}</span>
                   <button
                     type="button"
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-[16px] text-faint transition hover:bg-surface-2 hover:text-bad"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-[16px] text-muted transition hover:bg-surface-2 hover:text-bad"
                     aria-label="Feedback löschen"
                     title="Löschen"
                     onClick={() => askDelete(f)}

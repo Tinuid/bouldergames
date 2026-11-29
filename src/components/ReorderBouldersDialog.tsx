@@ -158,7 +158,7 @@ function SortableRow({
     >
       <button
         type="button"
-        className="flex h-10 w-8 shrink-0 cursor-grab touch-none items-center justify-center text-faint active:cursor-grabbing"
+        className="flex h-10 w-8 shrink-0 cursor-grab touch-none items-center justify-center text-muted active:cursor-grabbing"
         aria-label="Verschieben"
         {...attributes}
         {...listeners}

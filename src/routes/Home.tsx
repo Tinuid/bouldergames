@@ -61,7 +61,7 @@ export default function Home() {
         <h1 className="font-display text-[46px] font-extrabold leading-[0.96] tracking-[-0.025em]">
           Boulder
           <br />
-          <span className="text-accent">Challenges</span>
+          <span className="text-accent-text">Challenges</span>
         </h1>
       </header>
 
@@ -102,7 +102,7 @@ export default function Home() {
                   </div>
                 </button>
                 <button
-                  className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-[15px] text-faint transition hover:bg-surface-2 hover:text-ink"
+                  className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-[15px] text-muted transition hover:bg-surface-2 hover:text-ink"
                   aria-label="Aus Verlauf entfernen"
                   onClick={() => remove(h.sessionId)}
                 >
@@ -148,7 +148,7 @@ export default function Home() {
         <VersionBadge />
         <button
           type="button"
-          className="text-xs text-faint underline underline-offset-2 transition hover:text-muted"
+          className="text-xs text-muted underline underline-offset-2 transition hover:text-ink"
           onClick={() => setChangelogOpen(true)}
         >
           Was ist neu?
@@ -160,7 +160,7 @@ export default function Home() {
         <button
           type="button"
           onClick={() => navigate('/feedback')}
-          className="flex h-14 w-14 items-center justify-center rounded-full border border-border-strong bg-surface text-[22px] text-muted shadow-lg shadow-black/10 transition hover:text-accent"
+          className="flex h-14 w-14 items-center justify-center rounded-full border border-border-strong bg-surface text-[22px] text-muted shadow-lg shadow-black/10 transition hover:text-accent-text"
           aria-label="Feedback ansehen"
           title="Feedback ansehen"
         >
@@ -186,5 +186,5 @@ export default function Home() {
 // Spielmodus-Hinweis in den Listen – nur für Modi abseits von „Standard“.
 function ModeNote({ mode }: { mode: GameMode | undefined }) {
   if (isDefaultGameMode(mode)) return null
-  return <span className="font-semibold text-accent"> · {gameModeInfo(mode).title}</span>
+  return <span className="font-semibold text-accent-text"> · {gameModeInfo(mode).title}</span>
 }

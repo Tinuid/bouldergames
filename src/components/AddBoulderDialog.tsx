@@ -132,7 +132,7 @@ export default function AddBoulderDialog({
 
         <div className="mb-[11px] mt-[18px] font-display text-[13px] font-semibold text-muted">
           Schwierigkeit / Wertung{' '}
-          <span className="font-medium text-faint">
+          <span className="font-medium text-muted">
             {requireDifficulty ? '(Pflicht – Punkte-Faktor)' : '(optional)'}
           </span>
         </div>
@@ -148,7 +148,7 @@ export default function AddBoulderDialog({
         <ColorPicker value={color} onChange={setColor} />
 
         <div className="mb-[11px] mt-[18px] font-display text-[13px] font-semibold text-muted">
-          Foto <span className="font-medium text-faint">(optional)</span>
+          Foto <span className="font-medium text-muted">(optional)</span>
         </div>
         <PhotoField
           file={image}

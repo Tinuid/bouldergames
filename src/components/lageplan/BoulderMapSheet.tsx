@@ -77,7 +77,7 @@ export default function BoulderMapSheet({
                 </span>
               </div>
               {isBoulderOfWeek(boulder) && (
-                <span className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-accent">
+                <span className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-accent-text">
                   <Star className="text-[11px]" />
                   Boulder der Woche · zählt ×2
                 </span>

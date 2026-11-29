@@ -10,7 +10,7 @@ const buildDate = new Date(__BUILD_DATE__).toLocaleDateString('de-DE', {
 
 export default function VersionBadge() {
   return (
-    <p className="select-none text-center text-xs text-faint">
+    <p className="select-none text-center text-xs text-muted">
       Version {__APP_VERSION__} · {buildDate}
     </p>
   )

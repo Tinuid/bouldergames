@@ -38,7 +38,7 @@ export default function ShareSession({ code }: { code: string }) {
       </button>
       <button
         onClick={share}
-        className="flex items-center gap-1.5 text-[15px] font-semibold text-muted transition hover:text-accent"
+        className="flex items-center gap-1.5 text-[15px] font-semibold text-muted transition hover:text-accent-text"
       >
         <Share className="text-[18px]" />
         {copied === 'link' ? 'Kopiert ✓' : 'Teilen'}

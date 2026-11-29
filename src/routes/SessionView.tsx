@@ -585,7 +585,7 @@ export default function SessionView() {
           </button>
           <button
             type="button"
-            className="flex h-8 w-8 items-center justify-center rounded-[9px] text-faint transition hover:bg-surface-2 hover:text-ink"
+            className="flex h-8 w-8 items-center justify-center rounded-[9px] text-muted transition hover:bg-surface-2 hover:text-ink"
             onClick={() => setMenuOpen(true)}
             aria-label="Weitere Aktionen"
             title="Weitere Aktionen"
@@ -603,7 +603,7 @@ export default function SessionView() {
         <div className="card mb-4 !p-0">
           <div className="flex items-center justify-between gap-3 border-b border-border px-[14px] py-3">
             <div className="flex min-w-0 items-center gap-2">
-              <Flag className="shrink-0 text-[17px] text-accent" />
+              <Flag className="shrink-0 text-[17px] text-accent-text" />
               <div className="min-w-0">
                 <div className="font-display text-[15px] font-bold">Challenge beendet</div>
                 {session.ends_at && (
@@ -622,7 +622,7 @@ export default function SessionView() {
             {canReopen && (
               <button
                 type="button"
-                className="shrink-0 text-[13px] font-bold text-accent"
+                className="shrink-0 text-[13px] font-bold text-accent-text"
                 onClick={() => handleSetEnded(false)}
               >
                 Wieder öffnen
@@ -662,7 +662,7 @@ export default function SessionView() {
       <div className="mb-[22px] flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-relaxed text-muted">
         {!isDefaultGameMode(scoring.gameMode) && (
           <>
-            <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 font-semibold text-accent">
+            <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 font-semibold text-accent-text">
               <span className="text-[13px]">{GAME_MODE_ICONS[gameMode.value]}</span>
               {gameMode.title}
             </span>
@@ -671,12 +671,12 @@ export default function SessionView() {
         )}
         {scoring.mode === 'multiplier' && (
           <>
-            <span className="font-num font-bold text-accent">×Grad</span>
+            <span className="font-num font-bold text-accent-text">×Grad</span>
             <span className="text-faint">·</span>
           </>
         )}
         <span className="inline-flex items-center gap-1">
-          <Bolt className="text-[14px] text-accent" />
+          <Bolt className="text-[14px] text-accent-text" />
           {scoring.flashPoints} Flash
         </span>
         <span className="text-faint">·</span>
@@ -716,7 +716,7 @@ export default function SessionView() {
           </h2>
           {!ended && (
             <button
-              className="flex items-center gap-1 text-[12px] font-bold text-accent"
+              className="flex items-center gap-1 text-[12px] font-bold text-accent-text"
               onClick={openAddBoulder}
             >
               <Plus className="text-[15px]" />
@@ -734,7 +734,7 @@ export default function SessionView() {
                   {filtering && (
                     <button
                       type="button"
-                      className="text-[13px] font-semibold text-accent"
+                      className="text-[13px] font-semibold text-accent-text"
                       onClick={resetFilters}
                     >
                       Zurücksetzen
@@ -776,7 +776,7 @@ export default function SessionView() {
                   {filtering && availableDifficulties.length === 0 && (
                     <button
                       type="button"
-                      className="text-[13px] font-semibold text-accent"
+                      className="text-[13px] font-semibold text-accent-text"
                       onClick={resetFilters}
                     >
                       Zurücksetzen
@@ -881,7 +881,7 @@ export default function SessionView() {
 
         {!ended && (
           <button
-            className="flex w-full items-center justify-center gap-2 rounded-card border-[1.5px] border-dashed border-border-strong bg-transparent p-[15px] font-display text-[15px] font-bold text-muted transition hover:border-accent hover:text-accent"
+            className="flex w-full items-center justify-center gap-2 rounded-card border-[1.5px] border-dashed border-border-strong bg-transparent p-[15px] font-display text-[15px] font-bold text-muted transition hover:border-accent hover:text-accent-text"
             onClick={openAddBoulder}
           >
             <Plus className="text-[18px]" />

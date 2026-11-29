@@ -309,7 +309,7 @@ function SegOption({
 }
 
 const RULE_TONES = {
-  flash: 'text-accent bg-accent-soft',
+  flash: 'text-accent-text bg-accent-soft',
   top: 'text-ok bg-ok-soft',
   miss: 'text-bad bg-bad-soft',
 } as const

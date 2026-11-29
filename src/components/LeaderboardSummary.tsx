@@ -100,7 +100,7 @@ export default function LeaderboardSummary({
               <span className="font-num text-[30px] font-bold leading-none tracking-[-0.02em] tabular-nums">
                 {me.score}
               </span>
-              <span className="mt-[3px] text-[11.5px] text-faint">Punkte</span>
+              <span className="mt-[3px] text-[11.5px] text-muted">Punkte</span>
             </div>
           </div>
         ) : (
@@ -115,7 +115,7 @@ export default function LeaderboardSummary({
               </div>
             </div>
             {leader && (
-              <span className="font-num text-[30px] font-bold leading-none tracking-[-0.02em] tabular-nums text-faint">
+              <span className="font-num text-[30px] font-bold leading-none tracking-[-0.02em] tabular-nums text-muted">
                 {leader.score}
               </span>
             )}

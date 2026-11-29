@@ -837,7 +837,7 @@ export default function GymMap() {
             dem Finger zu zielen. */}
         {adminMode && mode === 'browse' && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-            <Crosshair className="text-[38px] text-accent opacity-70" />
+            <Crosshair className="text-[38px] text-accent-text opacity-70" />
           </div>
         )}
 

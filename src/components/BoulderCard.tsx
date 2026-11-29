@@ -126,7 +126,7 @@ export default function BoulderCard({
               </span>
             )}
             {boulder.week_bonus && (
-              <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-accent">
+              <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-accent-text">
                 <Star className="text-[11px]" />
                 Boulder der Woche ×2
               </span>
@@ -137,7 +137,7 @@ export default function BoulderCard({
           {onEdit && (
             <button
               type="button"
-              className="flex h-8 w-8 items-center justify-center rounded-[9px] text-faint transition hover:bg-surface-2 hover:text-accent"
+              className="flex h-8 w-8 items-center justify-center rounded-[9px] text-muted transition hover:bg-surface-2 hover:text-accent-text"
               onClick={onEdit}
               aria-label="Boulder bearbeiten"
               title="Bearbeiten"
