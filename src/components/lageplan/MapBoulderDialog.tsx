@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { boulderImageUrl } from '../../lib/images'
 import { HALL_AREAS, areaLabel } from '../../lib/areas'
 import { useDialogEscape } from '../../hooks/useDialogEscape'
@@ -77,7 +77,9 @@ export default function MapBoulderDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  useDialogEscape(onClose, open)
+  const dialogRef = useRef<HTMLFormElement>(null)
+  const titleId = useId()
+  useDialogEscape(onClose, open, false, dialogRef)
 
   if (!open) return null
 
@@ -131,16 +133,19 @@ export default function MapBoulderDialog({
   return (
     <div className="sheet-scrim" onClick={onClose}>
       <form
-        className="sheet"
+        ref={dialogRef}
+        className="sheet outline-none"
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onSubmit={submit}
       >
         <div className="sheet-grip" />
-        <div className="font-display text-[21px] font-extrabold tracking-[-0.02em]">
+        <h2 id={titleId} className="font-display text-[21px] font-extrabold tracking-[-0.02em]">
           {isEdit ? 'Boulder bearbeiten' : 'Boulder setzen'}
-        </div>
+        </h2>
 
         <div className="mb-[11px] mt-[18px] font-display text-[13px] font-semibold text-muted">
           Schwierigkeit <span className="font-medium text-muted">(Pflicht)</span>

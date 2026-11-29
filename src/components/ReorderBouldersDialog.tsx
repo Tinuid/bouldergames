@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   DndContext,
   KeyboardSensor,
@@ -63,7 +63,9 @@ export default function ReorderBouldersDialog({
   )
 
   // Escape schließt, Body-Scroll sperren – nur solange das Sheet offen ist.
-  useDialogEscape(onClose, open)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  useDialogEscape(onClose, open, false, dialogRef)
 
   if (!open) return null
 
@@ -95,11 +97,19 @@ export default function ReorderBouldersDialog({
 
   return (
     <div className="sheet-scrim" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={dialogRef}
+        className="sheet outline-none"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="sheet-grip" />
-        <div className="font-display text-[21px] font-extrabold tracking-[-0.02em]">
+        <h2 id={titleId} className="font-display text-[21px] font-extrabold tracking-[-0.02em]">
           Reihenfolge ändern
-        </div>
+        </h2>
         <p className="mt-1 text-[13px] text-muted">
           Ziehe die Boulder am Griff in die gewünschte Reihenfolge. Übernommen wird sie erst mit
           „Speichern".

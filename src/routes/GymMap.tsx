@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useRealtimeGym } from '../hooks/useRealtimeGym'
 import { useSvgPanZoom } from '../hooks/useSvgPanZoom'
+import { useDialogEscape } from '../hooks/useDialogEscape'
 import { DEFAULT_GYM_SLUG } from '../lib/gyms'
 import { areaAfterMove, areaAt, areaLabel, LAGEPLAN_MAP_KEY, LAGEPLAN_VIEWBOX } from '../lib/areas'
 import { difficultyLabel } from '../lib/difficulty'
@@ -89,6 +90,10 @@ export default function GymMap() {
   const [filterOpen, setFilterOpen] = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const closeMenu = useCallback(() => setMenuOpen(false), [])
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuTitleId = useId()
+  useDialogEscape(closeMenu, menuOpen, false, menuRef)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -1033,17 +1038,20 @@ export default function GymMap() {
       )}
 
       {menuOpen && (
-        <div className="sheet-scrim" onClick={() => setMenuOpen(false)}>
+        <div className="sheet-scrim" onClick={closeMenu}>
           <div
-            className="sheet"
+            ref={menuRef}
+            className="sheet outline-none"
             role="dialog"
             aria-modal="true"
+            aria-labelledby={menuTitleId}
+            tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sheet-grip" />
-            <div className="font-display text-[21px] font-extrabold tracking-[-0.02em]">
+            <h2 id={menuTitleId} className="font-display text-[21px] font-extrabold tracking-[-0.02em]">
               Hallenkarte
-            </div>
+            </h2>
             <p className="mt-2 text-[14px] text-muted">
               Deine Marken („Erledigt" und „Projekt") sieht nur dieses Gerät – es gibt keine
               Benutzerkonten.

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useId, useMemo, useRef } from 'react'
 import { colorSwatch } from '../lib/colors'
 import { difficultyLabel } from '../lib/difficulty'
 import { STATUS_LABELS } from '../lib/scoring'
@@ -125,7 +125,9 @@ export default function PlayerDetail({
   onSelectBoulder?: (boulderId: string) => void
 }) {
   // Escape schließt, Body-Scroll währenddessen sperren (wie ImageLightbox).
-  useDialogEscape(onClose)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  useDialogEscape(onClose, true, false, dialogRef)
 
   // Vergleich nur sinnvoll, wenn man selbst Teilnehmer und nicht der gezeigte Spieler ist.
   const canCompare = meParticipant != null && meParticipant.id !== participant.id
@@ -164,14 +166,24 @@ export default function PlayerDetail({
   )
 
   return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto bg-bg" role="dialog" aria-modal="true">
+    <div
+      ref={dialogRef}
+      className="fixed inset-0 z-[60] overflow-y-auto bg-bg outline-none"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+    >
       <div className="animate-screen-in mx-auto flex min-h-full max-w-md flex-col px-5 pb-11 pt-6">
         <header className="mb-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h1 className="font-display text-[28px] font-extrabold leading-tight tracking-[-0.02em]">
+              <h2
+                id={titleId}
+                className="font-display text-[28px] font-extrabold leading-tight tracking-[-0.02em]"
+              >
                 {participant.display_name}
-              </h1>
+              </h2>
               <div className="mt-1 text-[13px] text-muted">
                 {theirStats.tops} Tops · {theirStats.flashes} Flashes ·{' '}
                 <span className="font-num font-bold text-ink">{theirStats.points}</span> Punkte

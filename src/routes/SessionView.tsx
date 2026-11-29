@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useRealtimeSession } from '../hooks/useRealtimeSession'
@@ -92,10 +92,14 @@ export default function SessionView() {
   const [reorderOpen, setReorderOpen] = useState(false)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
   // Escape schließt das Menü-Sheet, Body-Scroll sperren – nur solange offen.
-  useDialogEscape(closeMenu, menuOpen)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuTitleId = useId()
+  useDialogEscape(closeMenu, menuOpen, false, menuRef)
   const closeAddSource = useCallback(() => setAddSourceOpen(false), [])
   // Nie stapeln (siehe Kommentar am Menü) – daher ist immer höchstens eins offen.
-  useDialogEscape(closeAddSource, addSourceOpen)
+  const addSourceRef = useRef<HTMLDivElement>(null)
+  const addSourceTitleId = useId()
+  useDialogEscape(closeAddSource, addSourceOpen, false, addSourceRef)
   const [filterDifficulty, setFilterDifficulty] = useState<number | null>(null)
   const [filterColor, setFilterColor] = useState<string | null>(null)
   const [hideDone, setHideDone] = useState(false)
@@ -899,15 +903,21 @@ export default function SessionView() {
       {addSourceOpen && !ended && (
         <div className="sheet-scrim" onClick={() => setAddSourceOpen(false)}>
           <div
-            className="sheet"
+            ref={addSourceRef}
+            className="sheet outline-none"
             role="dialog"
             aria-modal="true"
+            aria-labelledby={addSourceTitleId}
+            tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sheet-grip" />
-            <div className="font-display text-[21px] font-extrabold tracking-[-0.02em]">
+            <h2
+              id={addSourceTitleId}
+              className="font-display text-[21px] font-extrabold tracking-[-0.02em]"
+            >
               Boulder hinzufügen
-            </div>
+            </h2>
             <button
               type="button"
               className="mt-[18px] flex w-full items-center gap-2.5 rounded-btn px-1 py-3.5 text-[16px] font-semibold transition hover:bg-surface-2"
@@ -941,12 +951,18 @@ export default function SessionView() {
       {menuOpen && (
         <div className="sheet-scrim" onClick={closeMenu}>
           <div
-            className="sheet"
+            ref={menuRef}
+            className="sheet outline-none"
             role="dialog"
             aria-modal="true"
+            aria-labelledby={menuTitleId}
+            tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sheet-grip" />
+            <h2 id={menuTitleId} className="sr-only">
+              Weitere Aktionen
+            </h2>
             {isHost && (
               <button
                 type="button"

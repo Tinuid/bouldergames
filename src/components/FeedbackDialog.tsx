@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { submitFeedback } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { useDialogEscape } from '../hooks/useDialogEscape'
@@ -30,7 +30,9 @@ export default function FeedbackDialog({ open, onClose }: { open: boolean; onClo
 
   // Escape schließt, Body-Scroll sperren – nur solange das Sheet offen ist.
   // Während des Sendens bleibt der Dialog offen (Scrim, Escape, „Abbrechen“ gesperrt).
-  useDialogEscape(onClose, open, saving)
+  const dialogRef = useRef<HTMLFormElement>(null)
+  const titleId = useId()
+  useDialogEscape(onClose, open, saving, dialogRef)
 
   if (!open) return null
 
@@ -61,14 +63,17 @@ export default function FeedbackDialog({ open, onClose }: { open: boolean; onClo
   return (
     <div className="sheet-scrim" onClick={saving ? undefined : onClose}>
       <form
-        className="sheet"
+        ref={dialogRef}
+        className="sheet outline-none"
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onSubmit={submit}
       >
         <div className="sheet-grip" />
-        <h2 className="mb-4 font-display text-[21px] font-extrabold tracking-[-0.02em]">
+        <h2 id={titleId} className="mb-4 font-display text-[21px] font-extrabold tracking-[-0.02em]">
           Feedback
         </h2>
 

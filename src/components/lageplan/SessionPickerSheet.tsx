@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { listMySessions, type MySession } from '../../lib/api'
 import { useDialogEscape } from '../../hooks/useDialogEscape'
 import { ChevronRight, Users } from '../icons'
@@ -48,7 +48,9 @@ export default function SessionPickerSheet({
     }
   }, [open, userId])
 
-  useDialogEscape(onClose, open)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  useDialogEscape(onClose, open, false, dialogRef)
 
   if (!open) return null
 
@@ -67,11 +69,19 @@ export default function SessionPickerSheet({
 
   return (
     <div className="sheet-scrim" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={dialogRef}
+        className="sheet outline-none"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="sheet-grip" />
-        <div className="font-display text-[21px] font-extrabold tracking-[-0.02em]">
+        <h2 id={titleId} className="font-display text-[21px] font-extrabold tracking-[-0.02em]">
           {count === 1 ? 'Boulder hinzufügen' : `${count} Boulder hinzufügen`}
-        </div>
+        </h2>
         <p className="mt-2 text-[14px] text-muted">Zu welcher Challenge?</p>
 
         {sessions == null && !error && <p className="mt-4 text-[14px] text-muted">Lädt …</p>}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { boulderImageUrl } from '../lib/images'
 import type { Boulder } from '../types'
 import { useDialogEscape } from '../hooks/useDialogEscape'
@@ -64,7 +64,9 @@ export default function AddBoulderDialog({
 
   // Escape schließt, Body-Scroll sperren – nur solange das Sheet offen ist. Während des
   // Speicherns/Löschens bleibt der Dialog offen (Scrim, Escape, „Abbrechen“ gesperrt).
-  useDialogEscape(onClose, open, busy)
+  const dialogRef = useRef<HTMLFormElement>(null)
+  const titleId = useId()
+  useDialogEscape(onClose, open, busy, dialogRef)
 
   if (!open) return null
 
@@ -119,16 +121,19 @@ export default function AddBoulderDialog({
   return (
     <div className="sheet-scrim" onClick={busy ? undefined : onClose}>
       <form
-        className="sheet"
+        ref={dialogRef}
+        className="sheet outline-none"
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onSubmit={submit}
       >
         <div className="sheet-grip" />
-        <div className="font-display text-[21px] font-extrabold tracking-[-0.02em]">
+        <h2 id={titleId} className="font-display text-[21px] font-extrabold tracking-[-0.02em]">
           {isEdit ? 'Boulder bearbeiten' : 'Boulder hinzufügen'}
-        </div>
+        </h2>
 
         <div className="mb-[11px] mt-[18px] font-display text-[13px] font-semibold text-muted">
           Schwierigkeit / Wertung{' '}

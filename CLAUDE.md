@@ -768,6 +768,14 @@ keine delete-Policy auf der Tabelle. Schema/RLS siehe Migrationen `0006`/`0007`.
 **Dialoge während des Speicherns.** `useDialogEscape(onClose, active, closeBlocked)`: solange
 `closeBlocked` (z.B. `saving`) gilt, schließt Escape nicht; Scrim und „Abbrechen“ sperrt der Dialog selbst.
 `AddBoulderDialog` und `FeedbackDialog` zählen jedes Öffnen und verwerfen späte Antworten eines früheren.
+Seit 1.34.0 nimmt der Hook als viertes Argument die Ref auf das `role="dialog"`-Element (mit
+`tabIndex={-1}` und `outline-none`): beim Öffnen springt der Fokus in den Dialog (auf `[data-autofocus]`
+oder den Dialog selbst – nie automatisch in ein Textfeld, sonst klappt die Handy-Tastatur auf), beim
+Schließen zurück auf den Auslöser, sofern der noch im DOM steht. Jeder Dialog hat einen Titel als `h2`
+mit `useId`-id und `aria-labelledby` (ohne sichtbaren Titel: `sr-only`). Escape hört auf `window` und
+ignoriert `defaultPrevented` – dnd-kit bricht ein Tastatur-Ziehen per Listener auf `document` ab, das
+schließt dann nicht den Sortier-Dialog. Eine Fokusfalle gibt es bewusst nicht. Kein neues
+`role="dialog"` für Banner o. ä. – `pwaUpdate` hält das Neuladen an, solange eins offen ist.
 
 **Doku neben dieser Datei.** `docs/akzeptierte-risiken.md` – bewusst nicht behobene Punkte (dort
 streichen, wer einen doch angeht); `docs/backup.md` – Backup prüfen und `pg_dump` vor

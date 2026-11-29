@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { boulderImageUrl } from '../../lib/images'
 import { colorSwatch } from '../../lib/colors'
 import { difficultyLabel } from '../../lib/difficulty'
 import { areaLabel } from '../../lib/areas'
 import ImageLightbox from '../ImageLightbox'
+import { useDialogEscape } from '../../hooks/useDialogEscape'
 import { Check, Crosshair, Edit, Flag, Star, X } from '../icons'
 import { isBoulderOfWeek } from '../../lib/scoring'
 import type { GymBoulder, GymTickState } from '../../types'
@@ -39,6 +40,11 @@ export default function BoulderMapSheet({
 }) {
   const [lightbox, setLightbox] = useState<string | null>(null)
   const boulder = boulders[0]
+  // Nicht modal, aber Escape schließt, und der Fokus springt beim Öffnen hinein und beim
+  // Schließen zurück (Tastaturweg über die Punkt-Liste, MAP-09).
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  useDialogEscape(onClose, boulder != null, false, sheetRef)
   if (!boulder) return null
 
   const imageUrl = boulderImageUrl(boulder.image_path)
@@ -47,7 +53,13 @@ export default function BoulderMapSheet({
   return (
     <>
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center">
-        <div className="sheet-inline pointer-events-auto" role="dialog" aria-label="Boulder">
+        <div
+          ref={sheetRef}
+          className="sheet-inline pointer-events-auto outline-none"
+          role="dialog"
+          aria-labelledby={titleId}
+          tabIndex={-1}
+        >
           <div className="sheet-grip" />
 
           <div className="flex items-start gap-3">
@@ -63,9 +75,9 @@ export default function BoulderMapSheet({
             ) : null}
 
             <div className="min-w-0 flex-1">
-              <div className="font-display text-[21px] font-extrabold tracking-[-0.02em]">
+              <h2 id={titleId} className="font-display text-[21px] font-extrabold tracking-[-0.02em]">
                 Grad {difficultyLabel(boulder.difficulty)}
-              </div>
+              </h2>
               <div className="mt-1 flex items-center gap-2 text-[14px] text-muted">
                 <span
                   className="inline-block h-[11px] w-[11px] shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)]"

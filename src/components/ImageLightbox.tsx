@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { X } from './icons'
 import { useDialogEscape } from '../hooks/useDialogEscape'
 
@@ -23,15 +23,23 @@ export default function ImageLightbox({
   const [zoomed, setZoomed] = useState(false)
 
   // Escape schließt, Body-Scroll währenddessen sperren.
-  useDialogEscape(onClose)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  useDialogEscape(onClose, true, false, dialogRef)
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex overflow-auto bg-black/90 p-4"
+      ref={dialogRef}
+      className="fixed inset-0 z-[60] flex overflow-auto bg-black/90 p-4 outline-none"
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
       onClick={onClose}
     >
+      <h2 id={titleId} className="sr-only">
+        {alt ?? 'Boulder-Foto'}
+      </h2>
       <button
         type="button"
         aria-label="Schließen"

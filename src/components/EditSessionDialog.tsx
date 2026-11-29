@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { recomputeSessionFromServer, recomputeSessionResults, updateSession } from '../lib/api'
 import { useDialogEscape } from '../hooks/useDialogEscape'
 import { sessionPhase } from '../lib/sessionPhase'
@@ -69,7 +69,9 @@ export default function EditSessionDialog({
   const [recomputeInfo, setRecomputeInfo] = useState<string | null>(null)
   const busy = saving || recomputing
 
-  useDialogEscape(onClose, true, busy)
+  const dialogRef = useRef<HTMLFormElement>(null)
+  const titleId = useId()
+  useDialogEscape(onClose, true, busy, dialogRef)
 
   const patch = (p: Partial<SessionSettingsValues>) => setValues((s) => ({ ...s, ...p }))
 
@@ -162,16 +164,22 @@ export default function EditSessionDialog({
   return (
     <div className="sheet-scrim" onClick={busy ? undefined : onClose}>
       <form
-        className="sheet"
+        ref={dialogRef}
+        className="sheet outline-none"
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
       >
         <div className="sheet-grip" />
-        <div className="mb-[18px] font-display text-[21px] font-extrabold tracking-[-0.02em]">
+        <h2
+          id={titleId}
+          className="mb-[18px] font-display text-[21px] font-extrabold tracking-[-0.02em]"
+        >
           Einstellungen bearbeiten
-        </div>
+        </h2>
 
         <SessionSettingsFields
           values={values}

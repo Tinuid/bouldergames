@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listFeedback, deleteFeedback } from '../lib/api'
 import type { Feedback } from '../types'
@@ -63,7 +63,8 @@ export default function FeedbackList() {
     setDeleteError(null)
   }, [])
   // Escape schließt das Lösch-Sheet (nicht während des Löschens), Body-Scroll gesperrt (UI-14).
-  useDialogEscape(closeDelete, pendingDelete != null, deleting)
+  const deleteDialogRef = useRef<HTMLDivElement>(null)
+  useDialogEscape(closeDelete, pendingDelete != null, deleting, deleteDialogRef)
 
   async function confirmDelete() {
     if (!pendingDelete || deleting) return
@@ -159,8 +160,10 @@ export default function FeedbackList() {
       {pendingDelete && (
         <div className="sheet-scrim" onClick={deleting ? undefined : closeDelete}>
           <div
-            className="sheet !max-w-sm"
+            ref={deleteDialogRef}
+            className="sheet !max-w-sm outline-none"
             role="dialog"
+            tabIndex={-1}
             aria-modal="true"
             aria-labelledby="delete-feedback-title"
             onClick={(e) => e.stopPropagation()}

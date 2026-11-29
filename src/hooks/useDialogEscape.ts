@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 
 /**
  * Schließt einen Dialog/Sheet bei Escape und sperrt solange den Body-Scroll.
@@ -11,12 +11,29 @@ import { useEffect, useRef } from 'react'
  *
  * `closeBlocked` sperrt nur das Schließen per Escape (z.B. solange gespeichert wird), der
  * Body-Scroll bleibt dabei gesperrt. Scrim und „Abbrechen“ sperrt der Dialog selbst (UI-10).
+ *
+ * `dialogRef` (das Element mit `role="dialog"`, dazu `tabIndex={-1}`) schaltet die
+ * Fokusführung ein (UI-16): beim Öffnen springt der Fokus in den Dialog – auf ein Element mit
+ * `data-autofocus` oder sonst auf den Dialog selbst, nie automatisch in ein Textfeld (sonst
+ * klappte auf dem Handy bei jedem Sheet die Tastatur auf) –, beim Schließen zurück auf das
+ * auslösende Element, sofern es noch im DOM steht. Eine Fokusfalle gibt es bewusst nicht
+ * (siehe docs/akzeptierte-risiken.md).
+ *
+ * Escape wird auf `window` abgefangen und ignoriert, wenn es schon verarbeitet wurde
+ * (`defaultPrevented`): dnd-kit bricht ein Tastatur-Ziehen mit Escape über einen Listener auf
+ * `document` ab und ruft `preventDefault` – der läuft vor dem auf `window`, darum schließt
+ * Escape dann nicht den ganzen Sortier-Dialog (UI-17).
  */
 // Offene Dialoge in Öffnungsreihenfolge: Escape schließt nur den obersten. Sonst schlösse ein
 // Escape im Passwort-Sheet über dem Boulder-Dialog (GymMap) beide und verwürfe das Formular.
 const openDialogs: symbol[] = []
 
-export function useDialogEscape(onClose: () => void, active = true, closeBlocked = false) {
+export function useDialogEscape(
+  onClose: () => void,
+  active = true,
+  closeBlocked = false,
+  dialogRef?: RefObject<HTMLElement | null>,
+) {
   // Über Refs gelesen: ein Wechsel von closeBlocked oder onClose soll den Effekt (und damit
   // Scroll-Sperre und Stapel-Position) nicht neu aufsetzen.
   const blockedRef = useRef(closeBlocked)
@@ -31,17 +48,36 @@ export function useDialogEscape(onClose: () => void, active = true, closeBlocked
     const id = Symbol('dialog')
     openDialogs.push(id)
     function onKey(e: KeyboardEvent) {
-      if (e.key !== 'Escape' || openDialogs[openDialogs.length - 1] !== id) return
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (openDialogs[openDialogs.length - 1] !== id) return
       if (!blockedRef.current) onCloseRef.current()
     }
-    document.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+
+    // Fokus: Auslöser merken, in den Dialog springen.
+    const dialog = dialogRef?.current ?? null
+    const active0 = document.activeElement
+    const trigger = active0 instanceof HTMLElement && active0 !== document.body ? active0 : null
+    if (dialog && !dialog.contains(active0)) {
+      const target = dialog.querySelector<HTMLElement>('[data-autofocus]') ?? dialog
+      target.focus({ preventScroll: true })
+    }
+
     return () => {
-      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey)
       const i = openDialogs.indexOf(id)
       if (i >= 0) openDialogs.splice(i, 1)
       document.body.style.overflow = prev
+      // Fokus zurückgeben – nur, wenn er noch im (geschlossenen) Dialog oder nirgends liegt;
+      // hat der Nutzer inzwischen woanders hingeklickt, bleibt er dort.
+      if (dialog && trigger?.isConnected) {
+        const now = document.activeElement
+        if (!now || now === document.body || dialog.contains(now)) {
+          trigger.focus({ preventScroll: true })
+        }
+      }
     }
-  }, [active])
+  }, [active, dialogRef])
 }

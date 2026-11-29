@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useDialogEscape } from '../../hooks/useDialogEscape'
 import { errorMessage } from '../../lib/errors'
 
@@ -29,7 +29,9 @@ export default function AdminUnlockSheet({
     setError(null)
   }, [open])
 
-  useDialogEscape(onClose, open)
+  const dialogRef = useRef<HTMLFormElement>(null)
+  const titleId = useId()
+  useDialogEscape(onClose, open, false, dialogRef)
 
   if (!open) return null
 
@@ -54,16 +56,19 @@ export default function AdminUnlockSheet({
   return (
     <div className="sheet-scrim" onClick={onClose}>
       <form
-        className="sheet"
+        ref={dialogRef}
+        className="sheet outline-none"
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onSubmit={submit}
       >
         <div className="sheet-grip" />
-        <div className="font-display text-[21px] font-extrabold tracking-[-0.02em]">
+        <h2 id={titleId} className="font-display text-[21px] font-extrabold tracking-[-0.02em]">
           Lageplan bearbeiten
-        </div>
+        </h2>
         <p className="mt-2 text-[14px] text-muted">
           Boulder setzen, ändern und abschrauben ist passwortgeschützt. Das Passwort wird nur für
           diese Sitzung gemerkt.

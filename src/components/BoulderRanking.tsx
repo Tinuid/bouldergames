@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useId, useMemo, useRef } from 'react'
 import { colorSwatch } from '../lib/colors'
 import { difficultyLabel } from '../lib/difficulty'
 import { STATUS_LABELS } from '../lib/scoring'
@@ -69,7 +69,9 @@ export default function BoulderRanking({
   onClose: () => void
 }) {
   // Escape schließt, Body-Scroll währenddessen sperren (wie ImageLightbox).
-  useDialogEscape(onClose)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  useDialogEscape(onClose, true, false, dialogRef)
 
   const pointsOf = useCallback((r: Result) => pointsByResult.get(r.id) ?? 0, [pointsByResult])
 
@@ -111,7 +113,14 @@ export default function BoulderRanking({
   const scoredCount = rows.filter((r) => r.rank != null).length
 
   return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto bg-bg" role="dialog" aria-modal="true">
+    <div
+      ref={dialogRef}
+      className="fixed inset-0 z-[60] overflow-y-auto bg-bg outline-none"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+    >
       <div className="animate-screen-in mx-auto flex min-h-full max-w-md flex-col px-5 pb-11 pt-6">
         <header className="mb-4">
           <div className="flex items-start justify-between gap-3">
@@ -120,9 +129,12 @@ export default function BoulderRanking({
                 {boulder.seq}
               </span>
               <div className="min-w-0">
-                <h1 className="font-display text-[26px] font-extrabold leading-tight tracking-[-0.02em]">
+                <h2
+                  id={titleId}
+                  className="font-display text-[26px] font-extrabold leading-tight tracking-[-0.02em]"
+                >
                   {grade != null ? `Grad ${grade}` : 'Boulder'}
-                </h1>
+                </h2>
                 {boulder.color && (
                   <div className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted">
                     {dot && (
