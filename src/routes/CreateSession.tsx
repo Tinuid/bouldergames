@@ -84,7 +84,8 @@ export default function CreateSession() {
     penaltyMode: DEFAULT_SCORING.penaltyMode,
     sharedScoring: false,
     isPublic: false,
-    sharedControl: true,
+    // Seit 1.32.0 aus: beenden darf dann nur der Host (Release „Host-Rechte“, DB-03).
+    sharedControl: false,
   })
   const [hostName, setHostName] = useState('')
   const [submitting, setSubmitting] = useState(false)

@@ -17,7 +17,14 @@ import {
   updateBoulder,
   upsertResult,
 } from '../lib/api'
-import { canControlSession, isActiveParticipant } from '../lib/sessionPhase'
+import {
+  canControlSession,
+  canDeleteSession,
+  canReopenSession,
+  isActiveParticipant,
+  isSessionHost,
+  leaveConfirmText,
+} from '../lib/sessionPhase'
 import { scoreSession } from '../lib/leaderboard'
 import { gameModeInfo, isDefaultGameMode } from '../lib/gameModes'
 import { GAME_MODE_ICONS } from '../components/gameModeIcons'
@@ -357,10 +364,14 @@ export default function SessionView() {
   // Eigenschaften des Modus aus dem Katalog – statt Abfragen auf einzelne Modus-Werte.
   const gameMode = gameModeInfo(scoring.gameMode)
   const sharedScoring = session.shared_scoring
-  const isHost = session.host_id === userId
+  // Host und noch dabei (ab Migration 0026 auch serverseitig so). Ohne aktive Teilnahme
+  // erscheint ohnehin unten das Beitrittsformular.
+  const isHost = isSessionHost(session, userId, myParticipant)
   const showOthers = sharedScoring && !hideOthers
-  // Darf dieses Gerät beenden/wieder öffnen? (Host oder – bei shared_control – jeder.)
+  // Beenden: Host oder – bei shared_control – jeder. Wieder öffnen und Löschen: nur der Host.
   const canControl = canControlSession(session, userId, myParticipant)
+  const canReopen = canReopenSession(session, userId, myParticipant)
+  const canDelete = canDeleteSession(session, userId, myParticipant)
   // Gesperrte Eingabe nach Spielende; der Server lehnt Änderungen ohnehin ab (BCEND).
   const lockedReason = ended ? 'Die Challenge ist beendet.' : undefined
 
@@ -492,9 +503,7 @@ export default function SessionView() {
 
   async function handleLeave() {
     if (!myParticipant) return
-    const confirmed = window.confirm(
-      'Challenge verlassen? Deine Ergebnisse bleiben erhalten und zählen in der Rangliste weiter. Mit dem Code kannst du jederzeit wieder beitreten.',
-    )
+    const confirmed = window.confirm(leaveConfirmText(isHost, session!.shared_control))
     if (!confirmed) return
     try {
       await leaveSession(myParticipant.id)
@@ -590,7 +599,7 @@ export default function SessionView() {
                 )}
               </div>
             </div>
-            {canControl && (
+            {canReopen && (
               <button
                 type="button"
                 className="shrink-0 text-[13px] font-bold text-accent"
@@ -942,7 +951,7 @@ export default function SessionView() {
               <Plan className="text-[20px]" />
               Auf der Karte zeigen
             </button>
-            {canControl && (
+            {(ended ? canReopen : canControl) && (
               <button
                 type="button"
                 className="flex w-full items-center gap-2.5 rounded-btn px-1 py-3.5 text-[16px] font-semibold transition hover:bg-surface-2"
@@ -955,17 +964,19 @@ export default function SessionView() {
                 {ended ? 'Challenge wieder öffnen' : 'Challenge beenden'}
               </button>
             )}
-            <button
-              type="button"
-              className="flex w-full items-center gap-2.5 rounded-btn px-1 py-3.5 text-[16px] font-semibold text-bad transition hover:bg-surface-2"
-              onClick={() => {
-                closeMenu()
-                handleDelete()
-              }}
-            >
-              <Trash className="text-[20px]" />
-              Challenge löschen
-            </button>
+            {canDelete && (
+              <button
+                type="button"
+                className="flex w-full items-center gap-2.5 rounded-btn px-1 py-3.5 text-[16px] font-semibold text-bad transition hover:bg-surface-2"
+                onClick={() => {
+                  closeMenu()
+                  handleDelete()
+                }}
+              >
+                <Trash className="text-[20px]" />
+                Challenge löschen
+              </button>
+            )}
             <button type="button" className="btn-secondary mt-1 w-full" onClick={closeMenu}>
               Abbrechen
             </button>

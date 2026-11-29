@@ -60,8 +60,9 @@ export interface Session {
   // true: erscheint auf der Startseite in der Liste laufender Sessions und ist dort
   // ohne Code beitretbar (Migration 0013). Default false.
   is_public: boolean
-  // true (Default): alle aktiven Teilnehmer dürfen die Challenge steuern – beenden und
-  // wieder öffnen (Migration 0023, RLS can_control_session). false: nur der Host.
+  // true: alle aktiven Teilnehmer dürfen die Challenge beenden (Migration 0023, RLS
+  // can_control_session). false: nur der Host. Neue Challenges legt die App seit 1.32.0 mit
+  // false an. Wieder öffnen und löschen darf ab Migration 0026 immer nur der Host.
   shared_control: boolean
   // Spielende (Migration 0023): Zeitpunkt, ab dem die Challenge beendet ist. null = offen.
   // Phase immer über sessionPhase() (src/lib/sessionPhase.ts) abfragen.

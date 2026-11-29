@@ -62,8 +62,8 @@ export async function createSession(params: {
   sharedScoring?: boolean
   // true: erscheint auf der Startseite als laufende Session (siehe Migration 0013).
   isPublic?: boolean
-  // true (Default): alle Teilnehmer dürfen die Challenge steuern (beenden/wieder öffnen;
-  // Migration 0023, RLS-Hilfsfunktion can_control_session).
+  // true: alle Teilnehmer dürfen die Challenge beenden (Migration 0023, RLS-Hilfsfunktion
+  // can_control_session). Default seit 1.32.0 false. Wieder öffnen darf ab 0026 nur der Host.
   sharedControl?: boolean
 }): Promise<Session> {
   // Bis zu wenige Versuche, falls ein Code zufällig schon vergeben ist.
@@ -84,7 +84,7 @@ export async function createSession(params: {
         game_mode: params.scoring.gameMode,
         shared_scoring: params.sharedScoring ?? false,
         is_public: params.isPublic ?? false,
-        shared_control: params.sharedControl ?? true,
+        shared_control: params.sharedControl ?? false,
       })
       .select()
       .single<Session>()
@@ -92,7 +92,10 @@ export async function createSession(params: {
     if (!error && data) {
       // Ersteller direkt als Teilnehmer aufnehmen. Schlägt das fehl, die eben
       // erstellte Session best-effort wieder löschen, damit keine verwaiste
-      // Session ohne Host-Teilnehmer zurückbleibt.
+      // Session ohne Host-Teilnehmer zurückbleibt. Greift erst ab Migration 0026
+      // (sessions_delete: Host, solange er nicht ausgetreten ist); vorher verlangte die
+      // Policy eine Mitgliedschaft und das Löschen traf still 0 Zeilen (CS-13) – dann
+      // räumt das nächtliche Cleanup die leere Session nach einer Stunde ab.
       try {
         await joinSession(data.id, params.hostId, params.hostName)
       } catch (joinErr) {
@@ -158,8 +161,9 @@ export async function getSessionById(id: string): Promise<Session | null> {
   return data
 }
 
-// Challenge löschen (nur Host, via RLS erzwungen). Cascade entfernt Teilnehmer,
-// Boulder und Ergebnisse mit.
+// Challenge löschen. Das UI bietet es nur dem Host an; serverseitig erzwingt das ab
+// Migration 0026 sessions_delete (Host, solange er nicht ausgetreten ist) – vorher durfte
+// jedes aktive Mitglied löschen. Cascade entfernt Teilnehmer, Boulder und Ergebnisse mit.
 export async function deleteSession(sessionId: string): Promise<void> {
   // .select() zurückfordern, um echtes Löschen zu erkennen: Ein per RLS
   // blockiertes DELETE wirft KEINEN Fehler, betrifft aber 0 Zeilen.
@@ -167,7 +171,7 @@ export async function deleteSession(sessionId: string): Promise<void> {
   if (error) throw toError(error)
   if (!data || data.length === 0) {
     throw new Error(
-      'Nichts gelöscht – vermutlich fehlt die DELETE-Policy in Supabase (siehe sessions_delete).',
+      'Nichts gelöscht – löschen darf nur der Host, solange er bei der Challenge dabei ist.',
     )
   }
 }
@@ -346,8 +350,8 @@ export async function leaveSession(participantId: string): Promise<void> {
 }
 
 // Challenge beenden (end = true) bzw. wieder öffnen (false). Läuft über die RPC
-// set_session_end (Migration 0023): Serverzeit, Recht über can_control_session
-// (Host oder – bei shared_control – jedes aktive Mitglied).
+// set_session_end (Migration 0023): Serverzeit. Beenden über can_control_session (Host
+// oder – bei shared_control – jedes aktive Mitglied), wieder öffnen ab 0026 nur der Host.
 export async function setSessionEnd(sessionId: string, end: boolean): Promise<void> {
   const { error } = await supabase.rpc('set_session_end', {
     p_session_id: sessionId,

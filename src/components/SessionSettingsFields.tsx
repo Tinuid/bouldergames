@@ -18,7 +18,7 @@ export interface SessionSettingsValues {
   penaltyMode: PenaltyMode
   sharedScoring: boolean
   isPublic: boolean
-  // Alle aktiven Teilnehmer dürfen die Challenge steuern (beenden/wieder öffnen).
+  // Alle aktiven Teilnehmer dürfen die Challenge beenden (wieder öffnen nur der Host).
   sharedControl: boolean
 }
 
@@ -255,11 +255,11 @@ export default function SessionSettingsFields({
           className={`chip mt-4 w-full flex-row items-center justify-center gap-2 py-2.5 text-[13px] font-semibold${sharedControl ? ' is-active' : ''}`}
         >
           {sharedControl && <Check className="text-[15px]" />}
-          Alle dürfen die Challenge steuern
+          Alle dürfen die Challenge beenden
         </button>
         <p className="mt-3 text-[12.5px] leading-relaxed text-muted">
-          Jeder Teilnehmer darf die Challenge beenden und wieder öffnen – praktisch, wenn der Host
-          schon weg ist. Ohne Haken darf das nur der Host.
+          Jeder Teilnehmer darf die Challenge beenden – praktisch, wenn der Host schon weg ist. Ohne
+          Haken darf das nur der Host. Wieder öffnen und löschen darf immer nur der Host.
         </p>
       </div>
 
