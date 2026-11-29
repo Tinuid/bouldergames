@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useRealtimeGym } from '../hooks/useRealtimeGym'
 import { useSvgPanZoom } from '../hooks/useSvgPanZoom'
@@ -45,6 +45,7 @@ import { Check, ChevronLeft, Crosshair, More, Plus, X } from '../components/icon
 import type { GymBoulder, GymTickState } from '../types'
 import { errorMessage, isWrongPasswordError } from '../lib/errors'
 import { canAddBouldersFromMap, sessionPhase } from '../lib/sessionPhase'
+import { mapBackAction, mapReturnUrl, rememberMapReturn, type MapNavState } from '../lib/mapReturn'
 
 // Browsen oder Boulder für eine Challenge einsammeln. Der Bearbeitungsmodus hängt
 // bewusst separat an adminKey – man kann auch beim Pflegen etwas auswählen.
@@ -76,6 +77,7 @@ export default function GymMap() {
   )
 
   const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
   // Aus einer Challenge heraus geöffnet: deren Boulder werden hervorgehoben, und
   // "Hinzufügen" überspringt die Challenge-Auswahl.
@@ -442,14 +444,39 @@ export default function GymMap() {
   // Wer aus einer Challenge auf einen bestimmten Boulder springt, will nach dem
   // Schließen des Sheets wieder dorthin – nicht auf der Karte stehenbleiben.
   // Gilt nur für genau diese eine Auswahl; danach verhält sich die Karte normal.
-  const backOnCloseRef = useRef(false)
+  // An die Boulder-Id gebunden (MAP-22): wer das Sheet erst per Tipp ins Leere schließt
+  // und dann einen anderen Boulder ansieht, bleibt beim Schließen auf der Karte.
+  const backOnCloseRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (backOnCloseRef.current != null && selectedId !== backOnCloseRef.current) {
+      backOnCloseRef.current = null
+    }
+  }, [selectedId])
   useEffect(() => {
     if (preselectedRef.current || !contextBoulderId || boulders.length === 0) return
     if (!boulders.some((b) => b.id === contextBoulderId)) return
     preselectedRef.current = true
-    backOnCloseRef.current = contextSessionId != null
+    backOnCloseRef.current = contextSessionId != null ? contextBoulderId : null
     setSelectedId(contextBoulderId)
   }, [contextBoulderId, contextSessionId, boulders])
+
+  // Zurück in die Kontext-Challenge, ohne History-Schleife (MAP-06): kam man von dort,
+  // per navigate(-1) – die Boulder-Id reist dann über rememberMapReturn –, sonst per
+  // replace. Ein Push hier legte Challenge und Karte endlos übereinander.
+  function backToChallenge(gymBoulderId: string | null) {
+    if (!contextSessionId) return
+    const action = mapBackAction({
+      fromSession: (location.state as MapNavState | null)?.fromSession,
+      contextSessionId,
+      historyIdx: (window.history.state as { idx?: number } | null)?.idx,
+    })
+    if (action === 'back') {
+      if (gymBoulderId) rememberMapReturn(contextSessionId, gymBoulderId)
+      navigate(-1)
+    } else {
+      navigate(mapReturnUrl(contextSessionId, gymBoulderId), { replace: true })
+    }
+  }
 
   // Kommt man aus einer Challenge, einmalig auf deren Boulder einpassen. Entfällt,
   // wenn ohnehin ein bestimmter Boulder gemeint ist.
@@ -676,6 +703,11 @@ export default function GymMap() {
               : '/'
           }
           className="flex min-w-0 items-center gap-1 text-[14px] font-semibold text-muted"
+          onClick={(e) => {
+            if (!contextSession) return
+            e.preventDefault()
+            backToChallenge(selectedId)
+          }}
         >
           <ChevronLeft className="shrink-0 text-[18px]" />
           <span className="truncate">{contextSession ? 'Challenge' : 'Übersicht'}</span>
@@ -958,11 +990,11 @@ export default function GymMap() {
           onClose={() => {
             const closedId = selected.id
             setSelectedId(null)
-            if (backOnCloseRef.current && contextSession) {
-              backOnCloseRef.current = false
+            if (backOnCloseRef.current === closedId && contextSession) {
+              backOnCloseRef.current = null
               // Mit der Boulder-Id zurück, damit die Challenge direkt bei ihm
               // aufsetzt und nicht oben in der Rangliste.
-              navigate(`/s/${contextSession.id}?boulder=${closedId}`)
+              backToChallenge(closedId)
             }
           }}
         />

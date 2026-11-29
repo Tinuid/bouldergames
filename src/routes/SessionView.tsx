@@ -59,6 +59,7 @@ import ShareSession from '../components/ShareSession'
 import EditSessionDialog from '../components/EditSessionDialog'
 import ReorderBouldersDialog from '../components/ReorderBouldersDialog'
 import SessionJoinForm from '../components/SessionJoinForm'
+import { clearMapReturn, peekMapReturn, type MapNavState } from '../lib/mapReturn'
 
 export default function SessionView() {
   const { sessionId } = useParams()
@@ -66,6 +67,9 @@ export default function SessionView() {
   // den Session-Boulder, der von ihm abstammt, und springen ihn an.
   const [searchParams, setSearchParams] = useSearchParams()
   const returnToGymBoulder = searchParams.get('boulder')
+  // Dasselbe auf dem Rückweg per navigate(-1): der kann keine URL mitnehmen, die Karte
+  // legt die Id darum in eine flüchtige Übergabe (src/lib/mapReturn.ts, MAP-06).
+  const [mapReturnGymBoulder, setMapReturnGymBoulder] = useState(() => peekMapReturn(sessionId))
   const navigate = useNavigate()
   // Rückkehr von der Ranglisten-Seite: dort steht die Id des SESSION-Boulders im
   // Router-State (nicht in der URL – der Sprung ist flüchtig und muss keinen Reload
@@ -308,12 +312,18 @@ export default function SessionView() {
   )
 
   useEffect(() => {
-    if (!returnToGymBoulder || boulders.length === 0) return
-    const target = boulders.find((b) => b.gym_boulder_id === returnToGymBoulder)
-    // Parameter in jedem Fall entfernen, sonst springt ein Reload erneut dorthin.
-    setSearchParams({}, { replace: true })
+    const gymBoulderId = returnToGymBoulder ?? mapReturnGymBoulder
+    if (!gymBoulderId || boulders.length === 0) return
+    const target = boulders.find((b) => b.gym_boulder_id === gymBoulderId)
+    // Parameter bzw. Übergabe in jedem Fall verbrauchen, sonst springt ein Reload oder
+    // der nächste Besuch erneut dorthin.
+    if (returnToGymBoulder) setSearchParams({}, { replace: true })
+    if (mapReturnGymBoulder) {
+      clearMapReturn()
+      setMapReturnGymBoulder(null)
+    }
     if (target) goToBoulder(target.id)
-  }, [returnToGymBoulder, boulders, goToBoulder, setSearchParams])
+  }, [returnToGymBoulder, mapReturnGymBoulder, boulders, goToBoulder, setSearchParams])
 
   useEffect(() => {
     if (!returnToBoulderId || boulders.length === 0) return
@@ -379,6 +389,8 @@ export default function SessionView() {
   const canDelete = canDeleteSession(session, userId, myParticipant)
   // Gesperrte Eingabe nach Spielende; der Server lehnt Änderungen ohnehin ab (BCEND).
   const lockedReason = ended ? 'Die Challenge ist beendet.' : undefined
+  // Die Karte erkennt daran, dass sie per navigate(-1) hierher zurück darf (MAP-06).
+  const mapNavState: MapNavState = { fromSession: session.id }
 
   // Noch nicht beigetreten (z.B. über geteilten Link geöffnet) oder verlassen -> Name abfragen.
   if (!myParticipant) {
@@ -441,7 +453,6 @@ export default function SessionView() {
     if (ended) return
     setAddSourceOpen(true)
   }
-
 
   function openManualBoulder() {
     setAddSourceOpen(false)
@@ -838,7 +849,10 @@ export default function SessionView() {
               }
               onOpenMap={
                 b.gym_boulder_id
-                  ? () => navigate(`/karte?session=${session.id}&boulder=${b.gym_boulder_id}`)
+                  ? () =>
+                      navigate(`/karte?session=${session.id}&boulder=${b.gym_boulder_id}`, {
+                        state: mapNavState,
+                      })
                   : undefined
               }
               myResult={mine.get(b.id)}
@@ -910,7 +924,7 @@ export default function SessionView() {
               className="flex w-full items-center gap-2.5 rounded-btn px-1 py-3.5 text-[16px] font-semibold transition hover:bg-surface-2"
               onClick={() => {
                 setAddSourceOpen(false)
-                navigate(`/karte?session=${session.id}&pick=1`)
+                navigate(`/karte?session=${session.id}&pick=1`, { state: mapNavState })
               }}
             >
               <Plan className="text-[20px]" />
@@ -954,7 +968,7 @@ export default function SessionView() {
               className="flex w-full items-center gap-2.5 rounded-btn px-1 py-3.5 text-[16px] font-semibold transition hover:bg-surface-2"
               onClick={() => {
                 closeMenu()
-                navigate(`/karte?session=${session.id}`)
+                navigate(`/karte?session=${session.id}`, { state: mapNavState })
               }}
             >
               <Plan className="text-[20px]" />
