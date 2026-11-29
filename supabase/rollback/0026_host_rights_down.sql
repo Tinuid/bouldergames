@@ -1,7 +1,8 @@
 -- Rückweg für 0026_host_rights.sql – nur ausführen, wenn 0026 Probleme macht.
 -- Stellt den Stand nach 0025 wieder her: is_session_host ohne Teilnehmer-Bindung (Fassung 0001,
 -- Rechte aus 0025), sessions_update/sessions_delete aus 0001, set_session_end und
--- enforce_results_session_open aus 0023, keine Grad-Sperre nach Spielende, Spalten-Default
+-- enforce_results_session_open aus 0023, keine Grad-Sperre nach Spielende und wieder
+-- verschiebbare Boulder (boulders.session_id frei, wie nach 0009), Spalten-Default
 -- shared_control = true. Die App 1.32.0 läuft auch auf diesem Stand (sie zeigt Löschen und
 -- Wieder öffnen trotzdem nur dem Host).
 
@@ -57,7 +58,7 @@ $$;
 revoke execute on function public.set_session_end(uuid, boolean) from public, anon;
 grant  execute on function public.set_session_end(uuid, boolean) to authenticated;
 
--- Grad-Sperre entfernen
+-- Grad- und Verschiebe-Sperre entfernen
 drop trigger if exists trg_boulders_difficulty_locked on public.boulders;
 drop function if exists public.guard_boulder_difficulty_after_end();
 

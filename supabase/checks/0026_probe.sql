@@ -1,8 +1,13 @@
 -- Probe zu 0026_host_rights.sql – ändert NICHTS dauerhaft.
 --
--- Gebrauch: Inhalt von 0026_host_rights.sql und direkt danach diesen Block in EINEM Aufruf
--- ausführen (SQL-Editor oder MCP execute_sql). Der Block endet immer mit einer Exception, deren
--- Text der Bericht ist – damit rollt Postgres die ganze Anfrage zurück, auch die Migration selbst.
+-- Gebrauch: in EINEM Aufruf (SQL-Editor oder MCP execute_sql) ausführen:
+--   set local lock_timeout = '3s';      -- ganz vorn, VOR dem Migrationstext
+--   <Inhalt von 0026_host_rights.sql>
+--   <diese Datei>
+-- Der gemeinsame Lauf hält Exklusiv-Sperren auf sessions, boulders und results; ohne Timeout
+-- würde er bei einer langen Sperre die App blockieren, statt abzubrechen. Der Block endet immer
+-- mit einer Exception, deren Text der Bericht ist – damit rollt Postgres die ganze Anfrage
+-- zurück, auch die Migration selbst.
 -- Danach prüfen, dass 0026 NICHT angekommen ist:
 --   select count(*) from pg_proc where proname = 'host_has_left';                    -- erwartet 0
 --   select count(*) from pg_trigger where tgname = 'trg_boulders_difficulty_locked'; -- erwartet 0
@@ -16,6 +21,9 @@
 -- angelegte Testdaten verschwinden mit dem Rollback.
 --
 -- A = Host von S (Multiplikator-Modus, shared_control an), B = Mitspieler in S und Host von S2.
+
+-- Wirkt für den Rest der Anfrage; die Migration davor braucht dieselbe Zeile ganz vorn.
+set local lock_timeout = '3s';
 
 do $probe$
 declare
@@ -33,6 +41,7 @@ declare
   v_pb2   uuid;   -- B in S2
   v_b1    uuid;
   v_b2    uuid;
+  v_b3    uuid;
   v_c1    uuid;   -- Boulder in S2
   v_rb    uuid;   -- Ergebnis B auf b1
   v_rf    uuid;   -- Ergebnis B auf b2 (fremde session_id geschickt)
@@ -68,6 +77,8 @@ begin
   values (v_s, v_a, 3, 'gelb') returning id into v_b1;
   insert into public.boulders (session_id, created_by, difficulty, color)
   values (v_s, v_a, 4, 'blau') returning id into v_b2;
+  insert into public.boulders (session_id, created_by, difficulty, color)
+  values (v_s, v_a, 2, 'rot') returning id into v_b3;
 
   insert into public.sessions (join_code, name, host_id)
   values ('PRB' || substr(md5(random()::text), 1, 6), 'Probe 0026 S2', v_b)
@@ -152,8 +163,61 @@ begin
   end;
   perform set_config('role', 'none', true);
 
+  -- ── 2b. Host trägt für einen Mitspieler ein (b3, pB), zweimal ─────────
+  begin
+    perform set_config('role', 'authenticated', true);
+    perform set_config('request.jwt.claims', v_ca, true);
+    insert into public.results (session_id, boulder_id, participant_id, status, attempts, points)
+    values (v_s, v_b3, v_pb, 'top', 1, 50)
+    on conflict (boulder_id, participant_id) do update
+      set session_id = excluded.session_id, boulder_id = excluded.boulder_id,
+          participant_id = excluded.participant_id, status = excluded.status,
+          attempts = excluded.attempts, points = excluded.points;
+    insert into public.results (session_id, boulder_id, participant_id, status, attempts, points)
+    values (v_s, v_b3, v_pb, 'top', 2, 40)
+    on conflict (boulder_id, participant_id) do update
+      set session_id = excluded.session_id, boulder_id = excluded.boulder_id,
+          participant_id = excluded.participant_id, status = excluded.status,
+          attempts = excluded.attempts, points = excluded.points;
+    select attempts into v_int from public.results where boulder_id = v_b3 and participant_id = v_pb;
+    report := report || case when v_int = 2
+      then E'\nOK   2b Host trägt für Mitspieler ein (beide Upsert-Pfade)'
+      else E'\nFEHL 2b Host-Eintrag für Mitspieler: Stand ' || coalesce(v_int::text, '–') end;
+  exception when others then
+    report := report || E'\nFEHL 2b Host trägt für Mitspieler ein: ' || sqlstate || ' ' || sqlerrm;
+  end;
+  perform set_config('role', 'none', true);
+
+  -- ── 2c. Mitspieler trägt bei shared_scoring für andere ein (b3, pA) ────
+  update public.sessions set shared_scoring = true where id = v_s;
+  begin
+    perform set_config('role', 'authenticated', true);
+    perform set_config('request.jwt.claims', v_cb, true);
+    insert into public.results (session_id, boulder_id, participant_id, status, attempts, points)
+    values (v_s, v_b3, v_pa, 'flash', 1, 60)
+    on conflict (boulder_id, participant_id) do update
+      set session_id = excluded.session_id, boulder_id = excluded.boulder_id,
+          participant_id = excluded.participant_id, status = excluded.status,
+          attempts = excluded.attempts, points = excluded.points;
+    insert into public.results (session_id, boulder_id, participant_id, status, attempts, points)
+    values (v_s, v_b3, v_pa, 'top', 2, 40)
+    on conflict (boulder_id, participant_id) do update
+      set session_id = excluded.session_id, boulder_id = excluded.boulder_id,
+          participant_id = excluded.participant_id, status = excluded.status,
+          attempts = excluded.attempts, points = excluded.points;
+    select status into v_txt from public.results where boulder_id = v_b3 and participant_id = v_pa;
+    report := report || case when v_txt = 'top'
+      then E'\nOK   2c shared_scoring: Mitspieler trägt für andere ein (beide Upsert-Pfade)'
+      else E'\nFEHL 2c shared_scoring-Eintrag: Stand ' || coalesce(v_txt, '–') end;
+  exception when others then
+    report := report || E'\nFEHL 2c shared_scoring-Eintrag: ' || sqlstate || ' ' || sqlerrm;
+  end;
+  perform set_config('role', 'none', true);
+  update public.sessions set shared_scoring = false where id = v_s;
+
   -- ── 3. Fremde session_id ───────────────────────────────────────────────
-  -- 3a: B schickt für b2 (Session S) die session_id von S2, wo B Host ist.
+  -- 3a: B schickt für b2 (Session S) die session_id von S2, wo B Host ist – Einfügepfad.
+  --     Erwartet genau: eingefügt, session_id auf S umgeschrieben.
   begin
     perform set_config('role', 'authenticated', true);
     perform set_config('request.jwt.claims', v_cb, true);
@@ -163,36 +227,64 @@ begin
       set session_id = excluded.session_id, boulder_id = excluded.boulder_id,
           participant_id = excluded.participant_id, status = excluded.status,
           attempts = excluded.attempts, points = excluded.points
-    returning id into v_rf;
+    returning id, session_id into v_rf, v_id;
+    report := report || case when v_id = v_s
+      then E'\nOK   3a fremde session_id beim Einfügen auf die des Boulders umgeschrieben'
+      else E'\nFEHL 3a Ergebnis steht unter fremder session_id ' || coalesce(v_id::text, '–') end;
+  exception when others then
+    report := report || E'\nFEHL 3a Einfügen mit fremder session_id warf: ' || sqlstate || ' ' || sqlerrm;
+  end;
+  perform set_config('role', 'none', true);
+
+  -- 3b: dasselbe noch einmal – Konfliktpfad. excluded.* trägt schon die vom BEFORE-INSERT-Trigger
+  --     umgeschriebene session_id, das UPDATE ändert sie also nicht. Erwartet genau: aktualisiert,
+  --     session_id bleibt S. (Ein direktes UPDATE der session_id scheitert – Fall 4a.)
+  begin
+    perform set_config('role', 'authenticated', true);
+    perform set_config('request.jwt.claims', v_cb, true);
     insert into public.results (session_id, boulder_id, participant_id, status, attempts, points)
     values (v_s2, v_b2, v_pb, 'top', 2, 80)
     on conflict (boulder_id, participant_id) do update
       set session_id = excluded.session_id, boulder_id = excluded.boulder_id,
           participant_id = excluded.participant_id, status = excluded.status,
-          attempts = excluded.attempts, points = excluded.points;
-    select count(*) into v_n from public.results where id = v_rf and session_id = v_s;
-    report := report || case when v_n = 1
-      then E'\nOK   3a fremde session_id auf die des Boulders korrigiert (beide Upsert-Pfade)'
-      else E'\nFEHL 3a Ergebnis steht unter fremder session_id' end;
+          attempts = excluded.attempts, points = excluded.points
+    returning session_id, attempts into v_id, v_int;
+    report := report || case when v_id = v_s and v_int = 2
+      then E'\nOK   3b fremde session_id im Konfliktpfad: aktualisiert, session_id bleibt die des Boulders'
+      else E'\nFEHL 3b Konfliktpfad: session_id ' || coalesce(v_id::text, '–')
+           || ', Versuche ' || coalesce(v_int::text, '–') end;
   exception when others then
-    -- 0026 korrigiert die session_id; eine Ablehnung zählt nur mit dem eigenen Code.
-    report := report || case when sqlstate = '23514'
-      then E'\nOK   3a fremde session_id abgelehnt (23514)'
-      else E'\nFEHL 3a falscher Fehler: ' || sqlstate || ' ' || sqlerrm end;
+    report := report || E'\nFEHL 3b Konfliktpfad mit fremder session_id warf: ' || sqlstate || ' ' || sqlerrm;
   end;
   perform set_config('role', 'none', true);
 
-  -- 3b: Teilnehmer aus S2 auf einen Boulder aus S
+  -- 3c: Teilnehmer aus S2 auf einen Boulder aus S
   begin
     perform set_config('role', 'authenticated', true);
     perform set_config('request.jwt.claims', v_cb, true);
     insert into public.results (session_id, boulder_id, participant_id, status, attempts, points)
     values (v_s, v_b1, v_pb2, 'top', 1, 75);
-    report := report || E'\nFEHL 3b Teilnehmer einer anderen Challenge wurde angenommen';
+    report := report || E'\nFEHL 3c Teilnehmer einer anderen Challenge wurde angenommen';
   exception when others then
     report := report || case when sqlstate = '23514'
-      then E'\nOK   3b Teilnehmer einer anderen Challenge abgelehnt'
-      else E'\nFEHL 3b falscher Fehler: ' || sqlstate || ' ' || sqlerrm end;
+      then E'\nOK   3c Teilnehmer einer anderen Challenge abgelehnt'
+      else E'\nFEHL 3c falscher Fehler: ' || sqlstate || ' ' || sqlerrm end;
+  end;
+  perform set_config('role', 'none', true);
+
+  -- 3d: der eigentliche DB-04-Angriff: B ist Host von S2 und schreibt ein Ergebnis für A's
+  --     Teilnehmer auf einen Boulder von S, mit session_id = S2. Nach dem Umschreiben auf S prüft
+  --     RLS gegen S – dort ist B weder Host noch (ohne shared_scoring) Schreiber für andere.
+  begin
+    perform set_config('role', 'authenticated', true);
+    perform set_config('request.jwt.claims', v_cb, true);
+    insert into public.results (session_id, boulder_id, participant_id, status, attempts, points)
+    values (v_s2, v_b1, v_pa, 'flash', 1, 90);
+    report := report || E'\nFEHL 3d fremdes Ergebnis über die eigene Session wurde angenommen';
+  exception when others then
+    report := report || case when sqlstate = '42501'
+      then E'\nOK   3d fremdes Ergebnis über die eigene Session (DB-04-Angriff) abgelehnt'
+      else E'\nFEHL 3d falscher Fehler: ' || sqlstate || ' ' || sqlerrm end;
   end;
   perform set_config('role', 'none', true);
 
@@ -251,6 +343,19 @@ begin
       else E'\nFEHL 5  Grad ändern traf ' || v_n || ' Zeilen' end;
   exception when others then
     report := report || E'\nFEHL 5  Grad ändern während des Spiels: ' || sqlerrm;
+  end;
+  perform set_config('role', 'none', true);
+
+  -- 5b: Boulder in eine andere (eigene, offene) Challenge verschieben
+  begin
+    perform set_config('role', 'authenticated', true);
+    perform set_config('request.jwt.claims', v_cb, true);
+    update public.boulders set session_id = v_s2, seq = 999 where id = v_b2;
+    report := report || E'\nFEHL 5b Boulder in andere Challenge verschoben';
+  exception when others then
+    report := report || case when sqlstate = '42501'
+      then E'\nOK   5b Boulder verschieben (laufende Challenge) abgelehnt'
+      else E'\nFEHL 5b falscher Fehler: ' || sqlstate || ' ' || sqlerrm end;
   end;
   perform set_config('role', 'none', true);
 
@@ -353,6 +458,36 @@ begin
   end;
   perform set_config('role', 'none', true);
 
+  -- 8d: der Umweg um die Grad-Sperre – Boulder aus der beendeten S in die offene S2 schieben
+  begin
+    perform set_config('role', 'authenticated', true);
+    perform set_config('request.jwt.claims', v_cb, true);
+    update public.boulders set session_id = v_s2, seq = 998 where id = v_b1;
+    report := report || E'\nFEHL 8d Boulder aus beendeter Challenge verschoben';
+  exception when others then
+    report := report || case when sqlstate = '42501'
+      then E'\nOK   8d Boulder aus beendeter Challenge verschieben abgelehnt'
+      else E'\nFEHL 8d falscher Fehler: ' || sqlstate || ' ' || sqlerrm end;
+  end;
+  perform set_config('role', 'none', true);
+
+  -- 8e: session_id und Grad unverändert mitgeschickt, Farbe neu (Trigger-Spalten gesetzt,
+  --     WHEN-Klausel greift nicht)
+  begin
+    perform set_config('role', 'authenticated', true);
+    perform set_config('request.jwt.claims', v_cb, true);
+    update public.boulders
+       set session_id = session_id, difficulty = difficulty, color = 'probe3'
+     where id = v_b1;
+    get diagnostics v_n = row_count;
+    report := report || case when v_n = 1
+      then E'\nOK   8e session_id und Grad unverändert, Farbe neu nach Spielende'
+      else E'\nFEHL 8e Bearbeiten traf ' || v_n || ' Zeilen' end;
+  exception when others then
+    report := report || E'\nFEHL 8e session_id/Grad unverändert mitgeschickt: ' || sqlerrm;
+  end;
+  perform set_config('role', 'none', true);
+
   -- ── 9. Wieder öffnen ──────────────────────────────────────────────────
   begin
     perform set_config('role', 'authenticated', true);
@@ -428,7 +563,7 @@ begin
   begin
     perform set_config('role', 'authenticated', true);
     perform set_config('request.jwt.claims', v_ca, true);
-    perform public.reorder_boulders(v_s, array[v_b2, v_b1]);
+    perform public.reorder_boulders(v_s, array[v_b2, v_b1, v_b3]);
     report := report || E'\nFEHL 11b reorder als ausgetretener Host wurde angenommen';
   exception when others then
     report := report || case when sqlerrm like 'Nur der Host%'
@@ -484,7 +619,7 @@ begin
     on conflict (session_id, user_id) do update
       set session_id = excluded.session_id, user_id = excluded.user_id,
           display_name = excluded.display_name, left_at = excluded.left_at;
-    perform public.reorder_boulders(v_s, array[v_b2, v_b1]);
+    perform public.reorder_boulders(v_s, array[v_b2, v_b1, v_b3]);
     perform public.set_result_points(v_s, v_json);
     select seq into v_int from public.boulders where id = v_b2;
     report := report || case when public.is_session_host(v_s) and v_int = 1
@@ -496,16 +631,32 @@ begin
   end;
   perform set_config('role', 'none', true);
 
-  -- ── 12. Host-Recht nicht weiterreichen ────────────────────────────────
+  -- ── 12. Einstellungen ändern, Host-Recht nicht weiterreichen ──────────
+  begin
+    perform set_config('role', 'authenticated', true);
+    perform set_config('request.jwt.claims', v_ca, true);
+    update public.sessions set name = 'Probe 0026 umbenannt' where id = v_s;
+    get diagnostics v_n = row_count;
+    report := report || case when v_n = 1
+      then E'\nOK   12a Einstellungen ändern als aktiver Host'
+      else E'\nFEHL 12a Umbenennen als aktiver Host traf ' || v_n || ' Zeilen' end;
+  exception when others then
+    report := report || E'\nFEHL 12a Einstellungen ändern als aktiver Host: ' || sqlstate || ' ' || sqlerrm;
+  end;
+  perform set_config('role', 'none', true);
+
   begin
     perform set_config('role', 'authenticated', true);
     perform set_config('request.jwt.claims', v_ca, true);
     update public.sessions set host_id = v_b where id = v_s;
-    report := report || E'\nFEHL 12 host_id an einen anderen weitergereicht';
+    get diagnostics v_n = row_count;
+    report := report || case when v_n = 0
+      then E'\nFEHL 12b nicht prüfbar: Update traf 0 Zeilen (A ist kein aktiver Host)'
+      else E'\nFEHL 12b host_id an einen anderen weitergereicht' end;
   exception when others then
     report := report || case when sqlstate = '42501'
-      then E'\nOK   12 host_id weiterreichen abgelehnt'
-      else E'\nFEHL 12 falscher Fehler: ' || sqlstate || ' ' || sqlerrm end;
+      then E'\nOK   12b host_id weiterreichen abgelehnt'
+      else E'\nFEHL 12b falscher Fehler: ' || sqlstate || ' ' || sqlerrm end;
   end;
   perform set_config('role', 'none', true);
 

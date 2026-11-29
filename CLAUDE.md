@@ -196,11 +196,14 @@ Dev-Server neu starten. Backend-seitig müssen zwei Dinge im Supabase-Dashboard 
     fest; `sessions_delete` nur für den Host, solange er nicht ausgetreten ist (neue Funktion
     `host_has_left` – ohne Teilnehmerzeile darf er löschen, damit greift das Zurückrollen in
     `createSession`); `set_session_end` öffnet nur für den Host wieder; Trigger
-    `trg_boulders_difficulty_locked` sperrt Grad-Änderungen nach Spielende (`BCEND`);
+    `trg_boulders_difficulty_locked` sperrt Grad-Änderungen nach Spielende (`BCEND`) und macht
+    `boulders.session_id` für Clients unveränderlich (`42501`, sonst ließe sich die Grad-Sperre über
+    ein Verschieben in eine offene Challenge umgehen);
     `enforce_results_session_open` leitet `results.session_id` aus dem Boulder ab, prüft den Teilnehmer
     und lehnt geänderte Schlüssel ab (`23514`); Spalten-Default `shared_control` = `false`. Idempotent.
     Vorher `supabase/checks/0026_preflight.sql` (lesend; Treffer in Fall 3 **vorher** bereinigen) und
-    `supabase/checks/0026_probe.sql`, Rückweg `supabase/rollback/0026_host_rights_down.sql`. **0001 und
+    `supabase/checks/0026_probe.sql` (gemeinsamer Lauf mit `set local lock_timeout = '3s';` ganz vorn),
+    Rückweg `supabase/rollback/0026_host_rights_down.sql`. **0001 und
     0023 danach nicht erneut ausführen** – sie setzten `is_session_host`, die `sessions`-Policies,
     `set_session_end` und `enforce_results_session_open` auf den Stand ohne Host-Bindung zurück.
 
@@ -333,7 +336,8 @@ werden übersetzt, alles andere bekommt den Fallback – nie roher englischer Po
 `err instanceof Error ? err.message : …` mehr schreiben. Die deutschen Texte, die einige RPCs unter
 `42501` werfen (0022, 0023, 0025, 0026), gehen durch; nur englische RLS-/Rechte-Meldungen werden zu „Dafür
 fehlt die Berechtigung.“. `BCEND` kommt aus zwei Triggern: Ergebnis-Sperre (`0023`) und Grad-Sperre
-(`0026`). `23514` (übersetzt) kommt ab `0026` auch aus dem Ergebnis-Trigger, wenn Boulder, Teilnehmer und
+(`0026`). Ein `42501` mit deutschem Text kommt ab `0026` auch beim Verschieben eines Boulders.
+`23514` (übersetzt) kommt ab `0026` auch aus dem Ergebnis-Trigger, wenn Boulder, Teilnehmer und
 Session nicht zusammenpassen – die App löst das nie aus. Updates, die
 per RLS 0 Zeilen treffen können, nutzen `.maybeSingle()` (nicht `.single()`, das würfe `PGRST116` vor
 der eigenen Meldung).
@@ -361,8 +365,11 @@ fremder) übernimmt der DB-Trigger aus `0004` serverseitig, weil die `results_up
 Nicht-Host das Schreiben fremder Ergebnisse verbietet. Nach Spielende ist der ✎-Button weg
 (`onEdit` entfällt); ab `0026` lehnt zusätzlich der Trigger `trg_boulders_difficulty_locked` eine
 **echte** Grad-Änderung ab (`BCEND`, nur Client-Rollen) – sonst skalierte der Rescale-Trigger still den
-Endstand um. `updateBoulder` schickt `difficulty` immer mit; ein unveränderter Wert geht durch, Farbe und
-Foto bleiben nach Spielende frei.
+Endstand um. Derselbe Trigger macht `boulders.session_id` für Clients unveränderlich (`42501`): der
+Rescale-Trigger skaliert `results where boulder_id = …` ohne Session-Filter, ein in eine offene Challenge
+verschobener Boulder hätte die Sperre sonst umgangen. Die App verschiebt Boulder nie. `updateBoulder`
+schickt `difficulty` immer mit; ein unveränderter Wert geht durch, Farbe und Foto bleiben nach Spielende
+frei. Nach Spielende ändert damit nur noch das **Löschen** eines Boulders den Endstand.
 
 **Boulder-Reihenfolge ändern (nur Host).** Die sichtbare Boulder-Nummer ist `boulders.seq`;
 der Host kann sie über den Eintrag „Boulder-Reihenfolge ändern" im `EditSessionDialog`
@@ -645,7 +652,8 @@ erreicht ist); `sessions.status` bleibt ungenutzt. Nach Spielende sperrt der Tri
 Einfügen kommt `results.session_id` aus dem Boulder, der Teilnehmer muss zur selben Session gehören, und
 `session_id`/`boulder_id`/`participant_id` lassen sich nicht mehr ändern (früher ließ sich die Sperre
 durch Umhängen in eine offene Session umgehen); die Ende-Prüfung gilt für `old` und `new`. Auf
-`boulders` gibt es nur die Grad-Sperre (`0026`), bewusst **keine** Sperre fürs Löschen und keine für
+`boulders` gibt es nur die Grad-Sperre und die feste `session_id` (`0026`), bewusst **keine** Sperre fürs
+Löschen und keine für
 Farbe/Foto (kein Konflikt mit dem Cascade beim Löschen/Cleanup; die Community spielt auf Ehrlichkeit) –
 das UI blendet
 Hinzufügen/Bearbeiten/Umsortieren nach Spielende aus, der `ResultEditor` zeigt über `lockedReason`

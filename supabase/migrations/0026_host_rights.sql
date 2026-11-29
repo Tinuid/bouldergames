@@ -6,7 +6,9 @@
 -- Idempotent (create or replace, drop … if exists vor create).
 -- Vorher: supabase/checks/0026_preflight.sql (rein lesend; Treffer in Fall 3 VORHER bereinigen,
 --         danach lässt der Trigger keine Korrektur von results.session_id mehr zu) und
---         supabase/checks/0026_probe.sql (Probe mit garantiertem Rollback).
+--         supabase/checks/0026_probe.sql (Probe mit garantiertem Rollback). Den gemeinsamen Lauf
+--         aus Migration und Probe mit `set local lock_timeout = '3s';` VOR dem Migrationstext
+--         beginnen: er hält Exklusiv-Sperren auf sessions, boulders und results.
 -- Rückweg: supabase/rollback/0026_host_rights_down.sql.
 --
 -- Warum: Beitritt geht ohne Code (participants_insert hängt nur an user_id = auth.uid()), und
@@ -32,10 +34,12 @@
 -- 4. set_session_end: Wieder öffnen (p_end = false oder null) nur mit is_session_host; beenden
 --    weiterhin über can_control_session (Host oder bei shared_control jedes aktive Mitglied).
 -- 5. Trigger trg_boulders_difficulty_locked: nach Spielende lässt sich der Grad eines Boulders
---    nicht mehr ändern (SQLSTATE 'BCEND'). Nur für Client-Rollen (authenticated/anon) und nur bei
---    einer echten Änderung – updateBoulder schickt difficulty bei jeder Bearbeitung mit, oft
---    unverändert. Farbe, Foto und image_path bleiben frei; Löschen bleibt erlaubt (kein Konflikt
---    mit Cascade und Cleanup).
+--    nicht mehr ändern (SQLSTATE 'BCEND'), und boulders.session_id ist ganz unveränderlich
+--    (SQLSTATE '42501') – sonst ließe sich die Grad-Sperre über ein Verschieben in eine offene
+--    Challenge umgehen. Nur für Client-Rollen (authenticated/anon) und nur bei einer echten
+--    Änderung – updateBoulder schickt difficulty bei jeder Bearbeitung mit, oft unverändert.
+--    Farbe, Foto und image_path bleiben frei; Löschen bleibt erlaubt (kein Konflikt mit Cascade
+--    und Cleanup) und ist damit nach Spielende der einzige Weg, einen Endstand zu ändern.
 -- 6. enforce_results_session_open (DB-04): beim Einfügen kommt session_id aus dem Boulder, und
 --    der Teilnehmer muss zur selben Session gehören. Beim Ändern dürfen session_id, boulder_id und
 --    participant_id sich nicht mehr wirklich ändern (ein Upsert schickt dieselben Werte mit – die
@@ -137,10 +141,15 @@ $$;
 revoke execute on function public.set_session_end(uuid, boolean) from public, anon;
 grant  execute on function public.set_session_end(uuid, boolean) to authenticated;
 
--- ── 5. Grad nach Spielende gesperrt ─────────────────────────────────────────
+-- ── 5. Grad nach Spielende gesperrt, Boulder nicht verschiebbar ─────────────
 -- Bewusst KEIN security definer: sonst wäre current_user der Eigentümer und die Rollen-
 -- Prüfung griffe nie (Muster wie guard_boulder_image_path aus 0025). is_session_open ist für
 -- authenticated ausführbar (0025).
+-- session_id ist für Clients unveränderlich: boulders_update (0009) erlaubte jedem Mitglied,
+-- einen Boulder in eine eigene offene Challenge zu verschieben, dort den Grad zu ändern – der
+-- Rescale-Trigger (0024) skaliert results where boulder_id = new.id ohne Session-Filter, also
+-- auch die Ergebnisse der beendeten Challenge – und ihn zurückzuschieben. Die App verschiebt
+-- Boulder nie.
 create or replace function public.guard_boulder_difficulty_after_end()
 returns trigger
 language plpgsql
@@ -151,10 +160,14 @@ begin
   if current_user not in ('authenticated', 'anon') then
     return new;
   end if;
+  if new.session_id is distinct from old.session_id then
+    raise exception 'Ein Boulder lässt sich nicht in eine andere Challenge verschieben.'
+      using errcode = '42501';
+  end if;
   if new.difficulty is not distinct from old.difficulty then
     return new;
   end if;
-  if public.is_session_open(old.session_id) and public.is_session_open(new.session_id) then
+  if public.is_session_open(old.session_id) then
     return new;
   end if;
   raise exception 'Die Challenge ist beendet – der Grad lässt sich nicht mehr ändern.'
@@ -164,9 +177,10 @@ $$;
 
 drop trigger if exists trg_boulders_difficulty_locked on public.boulders;
 create trigger trg_boulders_difficulty_locked
-  before update of difficulty on public.boulders
+  before update of difficulty, session_id on public.boulders
   for each row
-  when (old.difficulty is distinct from new.difficulty)
+  when (old.difficulty is distinct from new.difficulty
+        or old.session_id is distinct from new.session_id)
   execute function public.guard_boulder_difficulty_after_end();
 
 -- ── 6. Ergebnisse: Session-Bindung und Sperre nach Spielende ───────────────
