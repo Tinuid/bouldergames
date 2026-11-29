@@ -16,6 +16,20 @@ ansteht. Anders als `docs/akzeptierte-risiken.md` (bewusst **nicht** behoben) st
      `VITE_SUPABASE_URL` – bei einem Projektwechsel beide Stellen ändern. Ein `report-uri` gibt es nicht,
      Verstöße sieht man nur in der Konsole.
 
+- [ ] **Erst prüfen: Foto-Speichern auf der Karte mit 1.34.2 schnell?** Auf dem Pixel 7a des Testers
+  testen: Karte mit Galerie-Foto, Karte mit Kamera-Foto, Challenge mit Foto. Dabei auf die graue
+  Vorschau-Fläche achten: Dauert jetzt die **Vorschau** lange, hat das Zwischenspeichern das Problem nur
+  verschoben. Dann das JPEG in einem Worker per `OffscreenCanvas.convertToBlob` erzeugen.
+- [ ] **Warum `canvas.toBlob` auf der Karte hängt (offen).** Messung mit 1.34.1 auf einem Pixel 7a:
+  „JPEG erzeugen“ beim Speichern 13,2 s, die Seite dabei nie länger als 154 ms blockiert, Upload und
+  Speichern zusammen 1,4 s. Die Vorschau derselben Datei war beim Auswählen sofort fertig, und in einer
+  Challenge war das Speichern schnell. Vermutung: Chrome erzeugt das JPEG erst, wenn die Seite Leerlauf
+  hat, und die Karte bekommt bei offenem Dialog keinen. 1.34.2 umgeht das (Vorschau-JPEG wiederverwenden,
+  siehe `prepareBoulderImage`), behebt aber nicht die Ursache. Untersuchen: mit offenem Bearbeiten-Dialog
+  zählen, wie oft gezeichnet wird (requestAnimationFrame), wie oft React neu rendert und wie oft der
+  ResizeObserver feuert. Im Browser-Fenster neben dem Chat gemessen sagt das nichts: Es zeichnete im
+  Hintergrund kaum.
+
 ## Später, wenn die App mehr Nutzer hat
 
 Gründe und Belege jeweils in `docs/akzeptierte-risiken.md` und `audit/`.

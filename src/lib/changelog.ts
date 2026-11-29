@@ -13,6 +13,11 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.34.2',
+    date: '29.11.2026',
+    text: 'Ein Boulder mit Foto ist wieder in etwa einer Sekunde gespeichert – auf der Hallenkarte dauerte das zuletzt bis zu 20 Sekunden. Die Zeitmessung nach dem Speichern ist wieder weg.',
+  },
+  {
     version: '1.34.1',
     date: '29.11.2026',
     text: 'Hallenkarte: Wer einen Boulder mit Foto setzt, sieht danach vorübergehend eine Zeitmessung. Sie hilft, das langsame Speichern mit Foto zu finden.',

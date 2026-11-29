@@ -348,7 +348,11 @@ liegen im öffentlichen Storage-Bucket `boulder-images`; in der DB steht nur der
 bewusst so: Realtime lädt bei jeder Änderung die ganze `boulders`-Tabelle neu (s.u.) – base64-Blobs
 würden die Payloads aufblähen. `src/lib/images.ts` kapselt alles: client-seitiges Verkleinern via
 Canvas (max. 1600px Kante, JPEG ~0.82, EXIF-Orientierung berücksichtigt), Upload und das Bauen der
-öffentlichen URL (`boulderImageUrl`). Der Upload-Pfad **muss** mit `auth.uid()` als erstem
+öffentlichen URL (`boulderImageUrl`). Verkleinert wird je gewählter Datei **nur einmal**
+(`prepareBoulderImage`, gemerkt in einer `WeakMap` an der `File`-Instanz, seit 1.34.2): die Vorschau
+in `PhotoField` stößt es beim Auswählen an, `uploadBoulderImage` lädt genau dieses Ergebnis hoch. Ein
+zweites `canvas.toBlob` beim Speichern hing auf der Hallenkarte bis zu 13 s (Ursache offen, siehe
+`docs/offene-punkte.md`) – darum beim Upload nicht wieder selbst verkleinern. Der Upload-Pfad **muss** mit `auth.uid()` als erstem
 Pfadsegment beginnen – die Storage-RLS in `0002` erzwingt das. Ablauf beim Anlegen: erst Bild
 hochladen, dann `addBoulder` mit dem zurückgegebenen Pfad. `BoulderCard` zeigt ein Thumbnail, das
 `ImageLightbox` (eigene Komponente, keine externe Lib) zum Zoomen öffnet.

@@ -10,29 +10,13 @@ const BUCKET = 'boulder-images'
 const MAX_EDGE = 1600
 const JPEG_QUALITY = 0.82
 
-// VORÜBERGEHEND (Diagnose: Speichern mit Foto auf der Karte dauert 10–20 s):
-// Zeitstempel (performance.now()) der einzelnen Upload-Schritte plus Bildmaße.
-export interface UploadMarks {
-  decoded?: number
-  drawn?: number
-  encoded?: number
-  uploaded?: number
-  width?: number
-  height?: number
-}
-
 /**
  * Verkleinert ein Bild via Canvas auf max. MAX_EDGE (längere Kante) und gibt
  * einen JPEG-Blob zurück. Lässt kleinere Bilder in der Auflösung unangetastet
  * (komprimiert sie aber dennoch zu JPEG).
  */
-async function downscaleToJpeg(file: File, marks?: UploadMarks): Promise<Blob> {
+async function downscaleToJpeg(file: File): Promise<Blob> {
   const bitmap = await loadBitmap(file)
-  if (marks) {
-    marks.decoded = performance.now()
-    marks.width = bitmap.width
-    marks.height = bitmap.height
-  }
   try {
     const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height))
     const width = Math.round(bitmap.width * scale)
@@ -44,13 +28,11 @@ async function downscaleToJpeg(file: File, marks?: UploadMarks): Promise<Blob> {
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('Canvas-Kontext nicht verfügbar.')
     ctx.drawImage(bitmap, 0, 0, width, height)
-    if (marks) marks.drawn = performance.now()
 
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY),
     )
     if (!blob) throw new Error('Bild konnte nicht verarbeitet werden.')
-    if (marks) marks.encoded = performance.now()
     return blob
   } finally {
     // ImageBitmap freigeben, falls genutzt.
@@ -98,7 +80,34 @@ function randomUuid(): string {
  * der ganze Bildschirm flackerte (siehe BUGREPORT-foto-flackern.md).
  */
 export function makePreviewBlob(file: File): Promise<Blob> {
-  return downscaleToJpeg(file)
+  return prepareBoulderImage(file)
+}
+
+// Verkleinertes JPEG je gewählter Datei – Vorschau und Upload teilen sich dasselbe.
+//
+// Warum nicht beim Speichern einfach noch einmal verkleinern? Auf der Hallenkarte brauchte
+// canvas.toBlob beim Speichern auf einem Pixel 7a 13 s (Messung in 1.34.1), obwohl die
+// Seite nie länger als 154 ms blockiert war und Upload samt Speichern unter 1,5 s lagen.
+// Die Vorschau derselben Datei war beim Auswählen dagegen sofort fertig. Vermutlich hält
+// Chrome das Erzeugen zurück, bis die Seite Leerlauf hat; warum die Karte beim Speichern
+// keinen bekommt, ist offen (docs/offene-punkte.md). Seit 1.34.2 läuft das Verkleinern
+// darum nur einmal, beim Auswählen, und das Speichern lädt genau das Vorschau-Ergebnis hoch.
+const prepared = new WeakMap<File, Promise<Blob>>()
+
+/**
+ * Verkleinert eine gewählte Datei einmalig (siehe downscaleToJpeg) und merkt sich das
+ * Ergebnis an der File-Instanz. Ein Fehlschlag wird nicht gemerkt – der nächste Aufruf
+ * versucht es erneut.
+ */
+export function prepareBoulderImage(file: File): Promise<Blob> {
+  const cached = prepared.get(file)
+  if (cached) return cached
+  const promise = downscaleToJpeg(file)
+  prepared.set(file, promise)
+  promise.catch(() => {
+    if (prepared.get(file) === promise) prepared.delete(file)
+  })
+  return promise
 }
 
 /**
@@ -106,12 +115,9 @@ export function makePreviewBlob(file: File): Promise<Blob> {
  * der user_id (von der Storage-RLS verlangt), gefolgt von einer zufälligen UUID.
  * Gibt den Objekt-Pfad zurück, der in boulders.image_path persistiert wird.
  */
-export async function uploadBoulderImage(
-  file: File,
-  userId: string,
-  marks?: UploadMarks,
-): Promise<string> {
-  const blob = await downscaleToJpeg(file, marks)
+export async function uploadBoulderImage(file: File, userId: string): Promise<string> {
+  // Meist längst fertig: die Vorschau hat dieselbe Datei schon beim Auswählen verkleinert.
+  const blob = await prepareBoulderImage(file)
   const path = `${userId}/${randomUuid()}.jpg`
   const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
     contentType: 'image/jpeg',
@@ -121,7 +127,6 @@ export async function uploadBoulderImage(
     upsert: false,
   })
   if (error) throw toError(error)
-  if (marks) marks.uploaded = performance.now()
   return path
 }
 

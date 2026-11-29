@@ -25,7 +25,6 @@ import {
   separationDistance,
 } from '../lib/mapGeometry'
 import { deleteBoulderImage, uploadBoulderImage } from '../lib/images'
-import { startSaveDiagnosis } from '../lib/saveDiagnosis'
 import {
   addBouldersFromGym,
   clearGymTick,
@@ -660,14 +659,10 @@ export default function GymMap() {
     // Ein hier hochgeladenes Foto, das (noch) kein gespeicherter Boulder referenziert.
     // Scheitert etwas davor, wird es wieder entfernt – Karten-Fotos erfasst kein Cleanup.
     let orphan: string | null = null
-    // VORÜBERGEHEND (Diagnose 1.34.1): Speichern mit Foto dauert auf der Karte 10–20 s,
-    // der Server antwortet aber in < 0,5 s. Misst die Schritte auf dem Gerät und zeigt
-    // sie danach an. Nach der Auswertung wieder entfernen.
-    const diag = values.image ? startSaveDiagnosis(values.submittedAt, values.image) : null
     try {
       let imagePath = target?.image_path ?? null
       if (values.image) {
-        imagePath = await uploadBoulderImage(values.image, userId, diag?.marks)
+        imagePath = await uploadBoulderImage(values.image, userId)
         orphan = imagePath
       } else if (values.removeImage) imagePath = null
 
@@ -682,7 +677,6 @@ export default function GymMap() {
         color: values.color,
         imagePath,
       })
-      diag?.finish()
       // Ab hier gehört das Foto dem gespeicherten Boulder.
       orphan = null
       // Scheitert ein späterer Schritt, bearbeitet ein erneutes Speichern DIESEN Boulder,
@@ -707,7 +701,6 @@ export default function GymMap() {
       setEditing(null)
       refresh()
     } catch (err) {
-      diag?.stop()
       // Auch beim abgelehnten Passwort: das Foto des gescheiterten Versuchs hängt an nichts.
       if (orphan) void deleteBoulderImage(orphan)
       if (isWrongPasswordError(err)) {
