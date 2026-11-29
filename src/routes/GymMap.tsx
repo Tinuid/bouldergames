@@ -71,10 +71,8 @@ function filterStorageKey(gymId: string) {
 
 export default function GymMap() {
   const { userId } = useAuth()
-  const { gym, boulders, ticks, loading, error, notFound, refresh } = useRealtimeGym(
-    DEFAULT_GYM_SLUG,
-    userId ?? undefined,
-  )
+  const { gym, boulders, ticks, loading, error, notFound, refresh, refreshTicks, retry } =
+    useRealtimeGym(DEFAULT_GYM_SLUG, userId ?? undefined)
 
   const navigate = useNavigate()
   const location = useLocation()
@@ -513,7 +511,8 @@ export default function GymMap() {
     try {
       if (state == null) await clearGymTick(id, userId)
       else await setGymTick({ gymBoulderId: id, userId, state })
-      refresh()
+      // Nur die Marken nachladen, nicht Halle und Katalog (MAP-24).
+      refreshTicks()
     } catch (err) {
       setTickOverlay((prev) => {
         const next = { ...prev }
@@ -521,7 +520,7 @@ export default function GymMap() {
         return next
       })
       setSaveError(errorMessage(err, 'Speichern fehlgeschlagen.'))
-      refresh()
+      refreshTicks()
     }
   }
 
@@ -851,8 +850,19 @@ export default function GymMap() {
         )}
         {error && (
           <div className="absolute inset-x-0 top-3 z-[70] flex justify-center px-5">
-            <p className="rounded-sm2 bg-bad px-4 py-2 text-[13px] font-semibold text-white shadow-lg">
-              {error}
+            <p
+              role="alert"
+              className="flex items-center gap-3 rounded-sm2 bg-bad px-4 py-2 text-[13px] font-semibold text-white shadow-lg"
+            >
+              <span>{error}</span>
+              {/* Ohne Knopf half bei einem Funkloch in der Halle nur ein Neustart (MAP-07). */}
+              <button
+                type="button"
+                className="shrink-0 rounded-btn border border-white/60 px-2.5 py-1 font-bold"
+                onClick={retry}
+              >
+                Erneut versuchen
+              </button>
             </p>
           </div>
         )}
