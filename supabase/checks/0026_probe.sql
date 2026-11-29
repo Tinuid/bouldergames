@@ -175,7 +175,10 @@ begin
       then E'\nOK   3a fremde session_id auf die des Boulders korrigiert (beide Upsert-Pfade)'
       else E'\nFEHL 3a Ergebnis steht unter fremder session_id' end;
   exception when others then
-    report := report || E'\nOK   3a fremde session_id abgelehnt: ' || sqlerrm;
+    -- 0026 korrigiert die session_id; eine Ablehnung zählt nur mit dem eigenen Code.
+    report := report || case when sqlstate = '23514'
+      then E'\nOK   3a fremde session_id abgelehnt (23514)'
+      else E'\nFEHL 3a falscher Fehler: ' || sqlstate || ' ' || sqlerrm end;
   end;
   perform set_config('role', 'none', true);
 

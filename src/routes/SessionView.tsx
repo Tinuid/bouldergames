@@ -518,7 +518,9 @@ export default function SessionView() {
   async function handleSetEnded(end: boolean) {
     if (end) {
       const confirmed = window.confirm(
-        'Challenge beenden? Danach lassen sich keine Ergebnisse mehr eintragen – der Endstand steht fest. Du kannst sie später wieder öffnen.',
+        canReopen
+          ? 'Challenge beenden? Danach lassen sich keine Ergebnisse mehr eintragen – der Endstand steht fest. Du kannst sie später wieder öffnen.'
+          : 'Challenge beenden? Danach lassen sich keine Ergebnisse mehr eintragen – der Endstand steht fest. Wieder öffnen kann sie nur der Host.',
       )
       if (!confirmed) return
     }

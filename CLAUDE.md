@@ -331,7 +331,7 @@ Angezeigt wird **nur** über `errorMessage(err, fallback)`: eigene `Error`s ohne
 RPC-Texte (`P0001`, `P0002`, `BCEND`) gehen durch, `42501`/`22P02`/`PGRST116`/`23514` und Netzfehler
 werden übersetzt, alles andere bekommt den Fallback – nie roher englischer Postgres-Text. Kein neues
 `err instanceof Error ? err.message : …` mehr schreiben. Die deutschen Texte, die einige RPCs unter
-`42501` werfen (0022, 0023, 0026), gehen durch; nur englische RLS-/Rechte-Meldungen werden zu „Dafür
+`42501` werfen (0022, 0023, 0025, 0026), gehen durch; nur englische RLS-/Rechte-Meldungen werden zu „Dafür
 fehlt die Berechtigung.“. `BCEND` kommt aus zwei Triggern: Ergebnis-Sperre (`0023`) und Grad-Sperre
 (`0026`). `23514` (übersetzt) kommt ab `0026` auch aus dem Ergebnis-Trigger, wenn Boulder, Teilnehmer und
 Session nicht zusammenpassen – die App löst das nie aus. Updates, die
