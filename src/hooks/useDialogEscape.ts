@@ -29,6 +29,11 @@ import { useEffect, useRef, type RefObject } from 'react'
 // Escape im Passwort-Sheet über dem Boulder-Dialog (GymMap) beide und verwürfe das Formular.
 const openDialogs: symbol[] = []
 
+// Body-Scroll: gesperrt, solange irgendein Dialog offen ist. Gemerkt wird der Wert vor dem
+// ersten Dialog, zurückgesetzt erst nach dem letzten – sonst stellte beim gleichzeitigen
+// Schließen von Sheet und Lightbox (Zurück auf der Karte) das innere „hidden“ wieder her.
+let overflowBeforeDialogs = ''
+
 // Das vorletzte fokussierte Element. Ein Feld mit `autoFocus` (Passwort-Sheets, Feedback) holt
 // sich den Fokus schon beim Einhängen, also vor dem Effekt unten – dann ist `activeElement` das
 // Feld selbst, und der eigentliche Auslöser steht hier.
@@ -64,6 +69,7 @@ export function useDialogEscape(
   useEffect(() => {
     if (!active) return
     const id = Symbol('dialog')
+    if (openDialogs.length === 0) overflowBeforeDialogs = document.body.style.overflow
     openDialogs.push(id)
     function onKey(e: KeyboardEvent) {
       if (e.key !== 'Escape' || e.defaultPrevented) return
@@ -71,7 +77,6 @@ export function useDialogEscape(
       if (!blockedRef.current) onCloseRef.current()
     }
     window.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
     // Fokus: Auslöser merken, in den Dialog springen.
@@ -92,7 +97,7 @@ export function useDialogEscape(
       window.removeEventListener('keydown', onKey)
       const i = openDialogs.indexOf(id)
       if (i >= 0) openDialogs.splice(i, 1)
-      document.body.style.overflow = prev
+      if (openDialogs.length === 0) document.body.style.overflow = overflowBeforeDialogs
       // Fokus zurückgeben – nur, wenn er noch im (geschlossenen) Dialog oder nirgends liegt;
       // hat der Nutzer inzwischen woanders hingeklickt, bleibt er dort.
       if (dialog && trigger?.isConnected) {

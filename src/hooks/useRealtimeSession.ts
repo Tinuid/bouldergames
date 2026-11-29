@@ -121,6 +121,18 @@ export function useRealtimeSession(sessionId: string | undefined): SessionData {
       const s = await getSessionById(sid)
       if (activeId.current !== sid) return
       if (!s) {
+        // Ohne Anmeldung liefe die Abfrage als anon und fände per RLS nichts – das ist kein
+        // „gibt es nicht“, sonst flöge die Challenge dauerhaft aus „Zuletzt gespielt“.
+        const { data } = await supabase.auth.getSession()
+        if (activeId.current !== sid) return
+        if (!data.session) {
+          if (initial) {
+            setErrorKind('other')
+            setError('Anmeldung verloren – bitte die App neu laden.')
+          }
+          setLoading(false)
+          return
+        }
         setErrorKind('notFound')
         setLoading(false)
         return
