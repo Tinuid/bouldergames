@@ -1,11 +1,9 @@
 # Akzeptierte Risiken
 
-Gepflegte Liste der Punkte, die **bewusst nicht** behoben werden – Stand Version 1.31.0 (Audit Ende
+Gepflegte Liste der Punkte, die **bewusst nicht** behoben werden – Stand Version 1.34.0 (Audit Ende
 November 2026, Belege je ID unter `audit/`). Ersetzt die Liste offener Punkte im archivierten
 `docs/archive/CODE_REVIEW.md`. Wer einen Punkt doch angeht, streicht ihn hier und nennt die Version.
 
-Die Funde der nächsten Releases („Hallenkarte“ mit den MAP-Funden, „Lesbarkeit & Auslieferung“ mit
-Kontrast, Touch-Zielen und Headern) stehen **nicht** hier: sie sind geplant, nicht akzeptiert.
 
 Das Release „Host-Rechte“ (1.32.0, Migration `0026`) hat DB-03 teilweise, DB-04, DB-15, CS-13 und #1
 behoben: Löschen und Wieder öffnen nur durch den Host, keine Grad-Änderung nach Spielende, neue Challenges
@@ -16,6 +14,10 @@ unten unter DB-03 (Rest).
 Das Release „Hallenkarte“ (1.33.0, ohne Migration) hat MAP-01, MAP-02, MAP-04 bis MAP-08, MAP-12 bis
 MAP-15, MAP-22, MAP-24, MAP-40 und CS-11 behoben (MAP-03 und MAP-39 schon mit 1.31.0). Für MAP-02 ist das
 Zurücksetzen der Zustände die endgültige Lösung; der Reducer aus MAP-11 bleibt zurückgestellt (siehe unten).
+
+Das Release „Lesbarkeit & Auslieferung“ (1.34.0, ohne Migration) hat UI-05 bis UI-09, UI-16 (Namen und
+Fokusführung, ohne Fokusfalle), UI-17, MAP-09, MAP-10, MAP-25, MAP-29, MAP-35, OPS-03, OPS-11, OPS-17,
+OPS-18, OPS-19 und OPS-24 behoben. Die CSP läuft vorerst nur als `Report-Only` (siehe unten).
 
 ## Datenbank und Speicher
 
@@ -43,7 +45,9 @@ Zurücksetzen der Zustände die endgültige Lösung; der Reducer aus MAP-11 blei
 | ID | Risiko | Warum akzeptiert |
 |---|---|---|
 | UI-04 | Android-Zurück schließt keine Overlays, sondern verlässt die Challenge. | Bräuchte History-Einträge je Overlay; mit dem Refactor von `SessionView` neu angehen. |
-| UI-16 / MAP-29 | Dialoge ohne Fokusfalle und ohne Fokus-Rückgabe. | Escape, `aria-modal` und Scroll-Sperre sind da; ein gemeinsamer `useDialogFocus` kommt mit dem Refactor. |
+| UI-16 / MAP-29 (Rest) | Dialoge ohne Fokusfalle: Tab verlässt einen offenen Dialog. | Seit 1.34.0 haben alle Dialoge einen Namen, der Fokus springt beim Öffnen hinein und beim Schließen zurück; Escape, `aria-modal` und Scroll-Sperre sind da. Die Falle (oder `inert` auf dem Rest) kommt mit dem Refactor. |
+| – | `--ok` und `--bad` als kleine Schrift liegen teils unter 4,5:1 (`--ok` auf `--bg` ≈ 3,8, Weiß auf `--ok` ≈ 4,4, `--bad` auf `--surface-2` ≈ 4,4). | Nicht Teil von UI-08 (dort: `--muted`, `--faint`, Akzent). Die Farben tragen Bedeutung, die auch als Text danebensteht (Punkte mit Vorzeichen, „Top“); bei der nächsten Token-Runde mit nachziehen. |
+| OPS-03 (Rest) | Die Content-Security-Policy ist nur `Report-Only` – Verstöße erscheinen in der Konsole, blockiert wird nichts. | Erst scharf schalten, wenn Login, Realtime, Foto-Upload, Karte und Lightbox in der Preview ohne CSP-Meldungen laufen (Header in `vercel.json` umbenennen). Die Vercel-Toolbar (`vercel.live`) erzeugt auf Previews eigene Meldungen, die in Produktion nicht auftreten. |
 | UI-27 / MAP-11 | `SessionView` und `GymMap` sind sehr große Komponenten; `GymMap` hält seine Modi in losen Flags statt in einer Modus-Maschine. | Refactor bewusst zurückgestellt; die Vorschläge stehen in `audit/3-session-ui.md` §3 und `audit/4-hallenkarte.md` §3. Die bekannten ungültigen Kombinationen räumen seit 1.33.0 `enterSelectMode` und `lockAdmin` ab (MAP-02). |
 | OPS-02 | Kein Versions-Gate: alte Bundles schreiben nach bedeutungsändernden Migrationen weiter. | Ersatz: solche Migrationen erst ausrollen, wenn die Vorversion einige Tage draußen ist (CLAUDE.md, PWA-Update). |
 | OPS-09 | Die Update-Aktivierung in einem Tab lädt alle anderen Tabs ohne Dialog-Prüfung neu. | Die PWA läuft praktisch in einem Fenster; der Fall ist selten. |
