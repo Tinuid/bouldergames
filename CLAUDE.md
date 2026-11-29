@@ -188,6 +188,21 @@ Dev-Server neu starten. Backend-seitig müssen zwei Dinge im Supabase-Dashboard 
     (lesend) und `supabase/checks/0025_probe.sql` (Probe mit garantiertem Rollback), Rückweg
     `supabase/rollback/0025_image_path_guard_down.sql`. **0012 und 0023 danach nicht erneut
     ausführen** – sie setzten das Cleanup auf den Stand ohne Referenzabgleich zurück.
+28. `supabase/migrations/0026_host_rights.sql` ausführen – erst **einige Tage nach** dem Deploy der
+    App-Version 1.32.0 (rückwärtskompatibel: 1.32.0 läuft auch ohne 0026, 1.30.x/1.31.0 laufen mit 0026
+    weiter, bekommen beim Löschen oder Wieder öffnen als Nicht-Host aber eine Ablehnung – beim Löschen
+    mit dem alten, irreführenden Text „vermutlich fehlt die DELETE-Policy“). `is_session_host` verlangt
+    eine **aktive** Teilnehmerzeile des Hosts; `sessions_update` über `is_session_host`, `host_id` bleibt
+    fest; `sessions_delete` nur für den Host, solange er nicht ausgetreten ist (neue Funktion
+    `host_has_left` – ohne Teilnehmerzeile darf er löschen, damit greift das Zurückrollen in
+    `createSession`); `set_session_end` öffnet nur für den Host wieder; Trigger
+    `trg_boulders_difficulty_locked` sperrt Grad-Änderungen nach Spielende (`BCEND`);
+    `enforce_results_session_open` leitet `results.session_id` aus dem Boulder ab, prüft den Teilnehmer
+    und lehnt geänderte Schlüssel ab (`23514`); Spalten-Default `shared_control` = `false`. Idempotent.
+    Vorher `supabase/checks/0026_preflight.sql` (lesend; Treffer in Fall 3 **vorher** bereinigen) und
+    `supabase/checks/0026_probe.sql`, Rückweg `supabase/rollback/0026_host_rights_down.sql`. **0001 und
+    0023 danach nicht erneut ausführen** – sie setzten `is_session_host`, die `sessions`-Policies,
+    `set_session_end` und `enforce_results_session_open` auf den Stand ohne Host-Bindung zurück.
 
 `src/lib/supabase.ts` wirft bewusst **nicht** beim Import, wenn die Env fehlt (Client wird mit
 Platzhaltern erzeugt), damit die App startet und eine Konfigurations-Meldung zeigt.
@@ -216,7 +231,11 @@ seit `0001` `using (true)`, jeder Angemeldete kann alle Sessions lesen.
 trägt aber nur eigene Ergebnisse ein; Host darf alles korrigieren") werden in
 `supabase/migrations/0001_init.sql` per Row-Level-Security erzwungen. Die Policies nutzen drei
 `security definer`-Hilfsfunktionen (`is_session_host`, `is_session_member`, `owns_participant`),
-um RLS-Rekursion zu vermeiden – beim Ändern von Policies, die auf `participants`/`sessions`
+um RLS-Rekursion zu vermeiden. Alle drei zählen nur **aktive** Teilnehmer (`left_at is null`):
+`is_session_member`/`owns_participant` seit `0023`, `is_session_host` ab `0026` – ein Host, der die
+Challenge verlassen hat, ist bis zum Wiederbeitritt kein Host mehr. Im Client spiegelt das
+`isSessionHost(session, userId, myParticipant)` in `src/lib/sessionPhase.ts`; Host-Abfragen im UI laufen
+darüber, nicht über `session.host_id === userId`. Beim Ändern von Policies, die auf `participants`/`sessions`
 zugreifen, diese Funktionen verwenden statt Sub-Selects mit RLS. Anonyme Nutzer haben die
 Postgres-Rolle `authenticated` (mit `is_anonymous=true`), darum sind alle Policies `to authenticated`.
 
@@ -311,8 +330,11 @@ ist alles ein `Error`, `code` (SQLSTATE/PostgREST-Code) bleibt erhalten. Erkannt
 Angezeigt wird **nur** über `errorMessage(err, fallback)`: eigene `Error`s ohne Code und die deutschen
 RPC-Texte (`P0001`, `P0002`, `BCEND`) gehen durch, `42501`/`22P02`/`PGRST116`/`23514` und Netzfehler
 werden übersetzt, alles andere bekommt den Fallback – nie roher englischer Postgres-Text. Kein neues
-`err instanceof Error ? err.message : …` mehr schreiben. Folge: die deutschen Texte, die einige RPCs
-unter `42501` werfen (0022, 0023, 0025), erscheinen als „Dafür fehlt die Berechtigung.“. Updates, die
+`err instanceof Error ? err.message : …` mehr schreiben. Die deutschen Texte, die einige RPCs unter
+`42501` werfen (0022, 0023, 0026), gehen durch; nur englische RLS-/Rechte-Meldungen werden zu „Dafür
+fehlt die Berechtigung.“. `BCEND` kommt aus zwei Triggern: Ergebnis-Sperre (`0023`) und Grad-Sperre
+(`0026`). `23514` (übersetzt) kommt ab `0026` auch aus dem Ergebnis-Trigger, wenn Boulder, Teilnehmer und
+Session nicht zusammenpassen – die App löst das nie aus. Updates, die
 per RLS 0 Zeilen treffen können, nutzen `.maybeSingle()` (nicht `.single()`, das würfe `PGRST116` vor
 der eigenen Meldung).
 
@@ -336,7 +358,11 @@ Reihenfolge beim Foto (seit 1.31.0): erst das neue hochladen, dann `updateBoulde
 best-effort via `deleteBoulderImage` löschen; scheitert das Schreiben, wird der neue Upload wieder entfernt. Im
 Multiplikator-Modus hängen die Punkte am Grad – die Neuberechnung **aller** Ergebnisse (auch
 fremder) übernimmt der DB-Trigger aus `0004` serverseitig, weil die `results_update`-RLS einem
-Nicht-Host das Schreiben fremder Ergebnisse verbietet.
+Nicht-Host das Schreiben fremder Ergebnisse verbietet. Nach Spielende ist der ✎-Button weg
+(`onEdit` entfällt); ab `0026` lehnt zusätzlich der Trigger `trg_boulders_difficulty_locked` eine
+**echte** Grad-Änderung ab (`BCEND`, nur Client-Rollen) – sonst skalierte der Rescale-Trigger still den
+Endstand um. `updateBoulder` schickt `difficulty` immer mit; ein unveränderter Wert geht durch, Farbe und
+Foto bleiben nach Spielende frei.
 
 **Boulder-Reihenfolge ändern (nur Host).** Die sichtbare Boulder-Nummer ist `boulders.seq`;
 der Host kann sie über den Eintrag „Boulder-Reihenfolge ändern" im `EditSessionDialog`
@@ -347,7 +373,8 @@ und erst mit „Speichern" persistiert). Gespeichert wird atomar über die `secu
 `seq`-Updates am `unique (session_id, seq)` scheitern würden (Zwei-Phasen-Renumbering:
 erst +1000000, dann 1..n). Die RPC prüft `is_session_host`, nimmt denselben Advisory-Lock
 wie `set_boulder_seq` (kein Race mit gleichzeitigen Inserts) und lehnt veraltete Listen ab
-(ID-Menge muss exakt den Bouldern der Session entsprechen). Der Rescale-Trigger feuert bei
+(ID-Menge muss exakt den Bouldern der Session entsprechen). Ab `0026` scheitert sie auch für einen
+Host, der die Challenge verlassen hat (`is_session_host` verlangt eine aktive Teilnahme). Der Rescale-Trigger feuert bei
 `seq`-Updates nicht – Punkte bleiben unberührt. Die normale Boulder-Liste ist bewusst
 **nicht** ziehbar.
 
@@ -594,20 +621,33 @@ mit); `participants_insert`/`participants_update` hängen nur an `user_id = auth
 das. In `SessionView` ist `myParticipant` nur ein **aktiver** Teilnehmer, sonst erscheint das
 Beitrittsformular mit dem alten Namen. Für die Eingabezeilen („für andere eintragen“) gibt es eine
 eigene Liste nur aktiver Teilnehmer; Ranglisten bekommen alle. `listMySessions` und die
-Teilnehmerzahl in `listPublicSessions` filtern Ausgetretene heraus.
+Teilnehmerzahl in `listPublicSessions` filtern Ausgetretene heraus. Ab `0026` gilt das auch für den
+**Host**: wer als Host verlässt, verliert Einstellungen, Wieder öffnen, Löschen, „Punkte neu berechnen“
+und Umsortieren (bei `shared_control = false` auch das Beenden), bis er wieder beitritt – niemand
+übernimmt das. Die Rückfrage beim Verlassen warnt ihn davor (`leaveConfirmText`).
 
-**Spielende und Spielleitung (Migration `0023`).** Eine Challenge endet über `sessions.ends_at`:
+**Spielende und Spielleitung (Migrationen `0023`, `0026`).** Eine Challenge endet über `sessions.ends_at`:
 „Challenge beenden“ setzt die Serverzeit, „Wieder öffnen“ `null` – beides über die RPC
-`set_session_end`, erlaubt für alle mit Steuerrecht (`can_control_session` = Host **oder** aktives
-Mitglied bei `sessions.shared_control`, Haken „Alle dürfen die Challenge steuern“, Default an).
+`set_session_end`. Beenden dürfen alle mit Steuerrecht (`can_control_session` = Host **oder** aktives
+Mitglied bei `sessions.shared_control`, Haken „Alle dürfen die Challenge beenden“). **Wieder öffnen und
+Löschen nur der Host** – im UI seit 1.32.0 (`canReopenSession`/`canDeleteSession`), serverseitig ab
+`0026` (`set_session_end` mit `p_end` false/null über `is_session_host`, Policy `sessions_delete`).
+Neue Challenges legt die App seit 1.32.0 mit `shared_control = false` an (Spalten-Default ab `0026`
+ebenso); bestehende behalten ihren Wert. Der Beitritt bleibt bewusst ohne Code möglich – die
+Einschränkung zielt auf die Rechte, die einen Endstand still verändern oder die Challenge zerstören.
 Bewusst ein Zeitpunkt statt eines Flags: ein späteres Zeitlimit (Time Attack) setzt dort einen
 Zeitpunkt in der Zukunft. Die Phase fragt das UI **nur** über `sessionPhase()`
 (`src/lib/sessionPhase.ts`) bzw. `useSessionPhase()` ab (rendert neu, wenn ein künftiger Endzeitpunkt
 erreicht ist); `sessions.status` bleibt ungenutzt. Nach Spielende sperrt der Trigger
 `trg_results_session_open` Einfügen und Änderungen an `status`/`attempts` (reine Punkte-Updates aus
 `set_result_points` und dem Rescale-Trigger gehen durch); der Client erkennt den Fehler über
-`isSessionEndedError` (SQLSTATE `BCEND`). Bewusst **keine** Sperr-Trigger auf `boulders` (kein
-Konflikt mit dem Cascade beim Löschen/Cleanup; die Community spielt auf Ehrlichkeit) – das UI blendet
+`isSessionEndedError` (SQLSTATE `BCEND`). Ab `0026` prüft derselbe Trigger auch die Zuordnung: beim
+Einfügen kommt `results.session_id` aus dem Boulder, der Teilnehmer muss zur selben Session gehören, und
+`session_id`/`boulder_id`/`participant_id` lassen sich nicht mehr ändern (früher ließ sich die Sperre
+durch Umhängen in eine offene Session umgehen); die Ende-Prüfung gilt für `old` und `new`. Auf
+`boulders` gibt es nur die Grad-Sperre (`0026`), bewusst **keine** Sperre fürs Löschen und keine für
+Farbe/Foto (kein Konflikt mit dem Cascade beim Löschen/Cleanup; die Community spielt auf Ehrlichkeit) –
+das UI blendet
 Hinzufügen/Bearbeiten/Umsortieren nach Spielende aus, der `ResultEditor` zeigt über `lockedReason`
 nur noch an, und im `EditSessionDialog` sind Spielmodus und Punkteregeln gesperrt
 (`scoringLocked`). Oben in der beendeten Challenge stehen Banner und Endstand (Top 3).
@@ -624,7 +664,10 @@ der Zugriff auf `localStorage` – das darf nie einen Screen oder ein Speichern 
 Startseite“ statt einer weißen Seite; `UpdateBanner` liegt bewusst außerhalb. `CreateSession` merkt sich
 die angelegte Challenge in einem Ref: scheitert danach das Übernehmen vom Lageplan, geht es trotzdem in
 die Challenge (Hinweis per Router-State `notice`, `SessionView` zeigt ihn einmal als Meldung) – ein
-zweites Absenden legt kein Duplikat an. Der Sprung in die neue Challenge nutzt `replace`.
+zweites Absenden legt kein Duplikat an. Der Sprung in die neue Challenge nutzt `replace`. Scheitert in
+`createSession` der Beitritt des Hosts, löscht es die eben angelegte Session wieder – das greift erst ab
+`0026` (`sessions_delete` erlaubt dem Host das Löschen, solange er keine ausgetretene Teilnehmerzeile hat);
+vorher traf das Löschen still 0 Zeilen und das Cleanup räumte nach einer Stunde.
 
 **Routing/Screens.** `src/App.tsx` rendert erst nach erfolgreichem Auth-Bootstrap. Routen:
 `/` (Home), `/create`, `/join` + `/join/:code`, `/s/:sessionId` (`SessionView` – Hauptscreen;
@@ -684,7 +727,10 @@ manuell synchron gehalten werden.
 
 Keine DELETE-Policy für `results` (einzelne Ergebnisse löschen fehlt); Archivieren von Sessions
 (`status='archived'`) ist nicht umgesetzt – das Spielende hängt an `ends_at`, gelöscht wird hart
-durch jeden aktiven Teilnehmer (`sessions_delete` via `is_session_member`, Cascade); beendete Sessions
+und nur durch den Host (UI seit 1.32.0, `sessions_delete` ab `0026`; Cascade); verlässt der Host die
+Challenge, kann sie bis zu seinem Wiederbeitritt niemand löschen, wieder öffnen oder umstellen – eine
+Host-Übergabe gibt es nicht. Beitritt ohne Code (`participants_insert` hängt nur an `user_id`) bleibt
+bewusst offen; beendete Sessions
 räumt das nächtliche Cleanup nach denselben Regeln ab wie laufende; Host-Korrektur fremder Ergebnisse ist per RLS erlaubt, aber im UI
 nicht umgesetzt; keine Pro-Boulder-Detailansicht ("wer hat was"), Spielmodi bisher nur „Nur Flash“
 (Rest siehe `spielmodi.md`), keine

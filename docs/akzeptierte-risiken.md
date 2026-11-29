@@ -4,9 +4,14 @@ Gepflegte Liste der Punkte, die **bewusst nicht** behoben werden – Stand Versi
 November 2026, Belege je ID unter `audit/`). Ersetzt die Liste offener Punkte im archivierten
 `docs/archive/CODE_REVIEW.md`. Wer einen Punkt doch angeht, streicht ihn hier und nennt die Version.
 
-Die Funde der nächsten Releases („Host-Rechte“ mit DB-03/DB-15/CS-13/DB-04 und #1, „Hallenkarte“ mit den
-MAP-Funden, „Lesbarkeit & Auslieferung“ mit Kontrast, Touch-Zielen und Headern) stehen **nicht** hier:
-sie sind geplant, nicht akzeptiert.
+Die Funde der nächsten Releases („Hallenkarte“ mit den MAP-Funden, „Lesbarkeit & Auslieferung“ mit
+Kontrast, Touch-Zielen und Headern) stehen **nicht** hier: sie sind geplant, nicht akzeptiert.
+
+Das Release „Host-Rechte“ (1.32.0, Migration `0026`) hat DB-03 teilweise, DB-04, DB-15, CS-13 und #1
+behoben: Löschen und Wieder öffnen nur durch den Host, keine Grad-Änderung nach Spielende, neue Challenges
+ohne geteilte Steuerung, Ergebnisse fest an ihre Session gebunden, ein ausgetretener Host verliert seine
+Rechte. Serverseitig wirkt das erst, wenn `0026` eingespielt ist; was danach bewusst offen bleibt, steht
+unten unter DB-03 (Rest).
 
 ## Datenbank und Speicher
 
@@ -22,8 +27,10 @@ sie sind geplant, nicht akzeptiert.
 | DB-13 | 0004 und 0007 nennen sich „idempotent“, setzen beim erneuten Lauf aber überholte Fassungen ein. | Dokumentiert: CLAUDE.md nennt je Migration, welche ältere danach nicht erneut laufen darf. |
 | DB-14 | FKs auf `auth.users` ohne `on delete`, fehlende FK-Indizes. | Anonyme Nutzer werden heute nie gelöscht; erst relevant, wenn ein Aufräumen verwaister `auth.users` kommt. |
 | DB-16 | Der Wochen-Bonus ist innerhalb einer Session vervielfachbar (`gym_boulder_id` per Anfrage leeren, denselben Karten-Boulder erneut übernehmen). | Erfordert bewusstes Ausnutzen am UI vorbei; kaum Zusatzschaden gegenüber dem bekannten Punkte-Vertrauensmodell (#2). |
-| #3 | `sessions_select using (true)`: jeder Angemeldete liest alle Sessions samt `join_code` – Beitritt ohne geteilten Code bleibt technisch möglich. | Voraussetzung für die Lobby „Laufende Sessions“. Die Folgen (Fremde steuern die Challenge) entschärft das Release „Host-Rechte“ (DB-03). |
-| – | Ein Boulder lässt sich nach Spielende noch löschen und verschiebt damit den Endstand. | Bewusst kein Sperr-Trigger auf `boulders` (Konflikt mit Cascade und Cleanup); das UI blendet Bearbeiten nach Spielende aus. |
+| #3 | `sessions_select using (true)`: jeder Angemeldete liest alle Sessions samt `join_code` – Beitritt ohne geteilten Code bleibt technisch möglich. | Voraussetzung für die Lobby „Laufende Sessions“. Die schlimmsten Folgen hat 1.32.0/`0026` entschärft (siehe DB-03 Rest). |
+| DB-03 (Rest) | Wer ohne Code beitritt, ist Vollmitglied: er kann eine laufende Challenge bei `shared_control` beenden, bei `shared_scoring` fremde Ergebnisse ändern, Boulder anlegen, umfärben, umfotografieren und löschen. | Entscheidung „Zwischenlösung“ (1.32.0): Beitritt per Code-RPC hätte die Lobby und alte App-Versionen gebrochen. Wieder öffnen und Löschen bleiben beim Host, neue Challenges starten ohne geteilte Steuerung, der Endstand lässt sich nicht mehr über den Grad verschieben. |
+| – | Ein Boulder lässt sich nach Spielende noch löschen und verschiebt damit den Endstand. | Bewusst keine Lösch-Sperre auf `boulders` (Konflikt mit Cascade und Cleanup); das UI blendet Bearbeiten nach Spielende aus. Den Grad sperrt seit `0026` ein Trigger. |
+| DB-15 (Folge) | Verlässt der Host die Challenge, kann bis zu seinem Wiederbeitritt niemand löschen, wieder öffnen, Einstellungen ändern oder neu berechnen; bei `shared_control = false` auch nicht beenden. Eine Host-Übergabe gibt es nicht. | Entscheidung 1.32.0: Verlassen entzieht Rechte, auch dem Host. Die Rückfrage beim Verlassen warnt ihn; das nächtliche Cleanup räumt verwaiste Challenges nach 14 Tagen ab. |
 | – | Geht die anonyme Identität verloren (Website-Daten gelöscht, anderes Gerät), sind Host-Rechte, Teilnahmen und Karten-Marken für dieses Gerät weg. | Folge des Konzepts „keine Accounts“. Ein späterer Login per `linkIdentity` würde sie erhalten. 1.31.0 verhindert zumindest den Verlust durch einen Netzwackler beim Start (CS-06). |
 | CS-02 (Server) | Ein Ergebnis wird mit dem Grad aus dem React-State berechnet; der Server prüft ihn nicht gegen `boulders.difficulty`. | Die echte Lösung braucht eine Migration (Trigger oder RPC). Das Fenster ist klein (nur bei gleichzeitiger Grad-Änderung im Multiplikator-Modus); „Punkte neu berechnen“ heilt es. |
 
