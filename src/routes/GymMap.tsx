@@ -260,11 +260,38 @@ export default function GymMap() {
     visibleDots: MapDotVM[]
     adminMode: boolean
     movingId: string | null
-    boulders: GymBoulder[]
+    adminKey: string | null
     mode: MapMode
-  }>({ visibleDots: [], adminMode: false, movingId: null, boulders: [], mode: 'browse' })
+  }>({ visibleDots: [], adminMode: false, movingId: null, adminKey: null, mode: 'browse' })
 
   const panZoomRef = useRef<{ zoomQ: number; fitScale: number }>({ zoomQ: 1, fitScale: 1 })
+
+  // Bearbeitung beenden bzw. sperren: alles Angefangene (Verschieben, Setzen, Bearbeiten)
+  // fällt mit weg – sonst versetzte nach dem nächsten Entsperren der erste Tipp einen
+  // Boulder von vorhin (MAP-02). NICHT beim abgelehnten Passwort im Dialog verwenden:
+  // dort bleiben Dialog und Eingaben für den zweiten Versuch stehen (MAP-39).
+  const lockAdmin = useCallback(() => {
+    setAdminKey(null)
+    setMovingId(null)
+    setPlaceAt(null)
+    setEditing(null)
+    setDialogOpen(false)
+  }, [])
+
+  // Neue Position eines Boulders schreiben – EIN Weg für den Tipp und für „Hierhin“.
+  const commitMove = useCallback(
+    (key: string, id: string, p: { x: number; y: number }) => {
+      setMovingId(null)
+      moveGymBoulder({ key, id, x: p.x, y: p.y, area: areaAt(p.x, p.y) })
+        .then(refresh)
+        .catch((err) => {
+          if (isWrongPasswordError(err)) setAdminKey(null)
+          setSaveError(errorMessage(err, 'Verschieben fehlgeschlagen.'))
+          refresh()
+        })
+    },
+    [refresh],
+  )
 
   // Gibt true zurück, wenn der Tipp einen Punkt getroffen hat – dann wird ein schneller
   // zweiter Tipp (Nachbarpunkt) nicht als Doppeltipp-Zoom gewertet (MAP-12).
@@ -274,23 +301,17 @@ export default function GymMap() {
         visibleDots: vd,
         adminMode: admin,
         movingId: moving,
+        adminKey: key,
         mode: currentMode,
       } = stateRef.current
       const { zoomQ, fitScale } = panZoomRef.current
 
       // Verschieben ist scharfgeschaltet: der nächste Tipp ist die neue Position.
       // Bewusst kein Ziehen am Punkt – das wäre nicht vom Verschieben der Karte
-      // zu unterscheiden.
-      if (admin && moving && adminKey) {
-        const id = moving
-        setMovingId(null)
-        moveGymBoulder({ key: adminKey, id, x: p.x, y: p.y, area: areaAt(p.x, p.y) })
-          .then(refresh)
-          .catch((err) => {
-            if (isWrongPasswordError(err)) setAdminKey(null)
-            setSaveError(errorMessage(err, 'Verschieben fehlgeschlagen.'))
-            refresh()
-          })
+      // zu unterscheiden. Der Hook meldet diesen Tipp erst, wenn er sicher kein Teil
+      // eines Doppeltipps war (deferTap); gelesen wird der Zustand von JETZT.
+      if (admin && moving && key && currentMode === 'browse') {
+        commitMove(key, moving, p)
         return true
       }
 
@@ -316,10 +337,16 @@ export default function GymMap() {
       setSelectedId(hit ? hit.id : null)
       return hit != null
     },
-    [adminKey, refresh],
+    [commitMove],
   )
 
-  const panZoom = useSvgPanZoom({ content: LAGEPLAN_VIEWBOX, onTap: handleTap })
+  const panZoom = useSvgPanZoom({
+    content: LAGEPLAN_VIEWBOX,
+    onTap: handleTap,
+    // Beim Verschieben schreibt der Tipp – erst bestätigen, wenn kein Doppeltipp folgt
+    // (MAP-02). Sonst landete der Boulder schon beim ersten Tipp eines Zoom-Doppeltipps.
+    deferTap: adminMode && movingId != null && mode === 'browse',
+  })
   panZoomRef.current = { zoomQ: panZoom.zoomQ, fitScale: panZoom.fitScale }
   const { focusOn, fitTo, zoomBy, panBy, reset } = panZoom
 
@@ -361,7 +388,7 @@ export default function GymMap() {
   }, [rawDots, panZoom.zoomQ])
 
   const visibleDots = useMemo(() => dots.filter((d) => !d.dimmed), [dots])
-  stateRef.current = { visibleDots, adminMode, movingId, boulders, mode }
+  stateRef.current = { visibleDots, adminMode, movingId, adminKey, mode }
 
   // Ist ein einzelner Boulder gemeint, den einmalig auswählen – der Fokus-Effekt
   // weiter unten holt ihn dann in die Mitte.
@@ -440,6 +467,17 @@ export default function GymMap() {
     return [...selectedIds].map((id) => byId.get(id)).filter((b): b is GymBoulder => b != null)
   }, [boulders, selectedIds])
 
+  // In den Auswahlmodus: ein scharfes Verschieben oder ein angefangenes Setzen gehört
+  // nicht dorthin und fällt weg (MAP-02) – sonst setzte der nächste Tipp, gedacht als
+  // Auswahl, den Boulder um.
+  function enterSelectMode() {
+    setSelectedId(null)
+    setMovingId(null)
+    setPlaceAt(null)
+    setEditing(null)
+    setMode('select')
+  }
+
   function leaveSelectMode() {
     setMode('browse')
     setSelectedIds(new Set())
@@ -473,14 +511,21 @@ export default function GymMap() {
 
   // Die Datenbank steht noch auf einem anderen Grundriss als das Bundle (Migration
   // 0018 noch nicht gelaufen): Positionen nicht schreiben, siehe LAGEPLAN_MAP_KEY.
-  const planOutdated = gym != null && gym.map_key !== LAGEPLAN_MAP_KEY
+  // Fail-closed (MAP-40): solange die Halle nicht geladen ist, ist der Stand unbekannt.
+  const planOutdated = gym == null || gym.map_key !== LAGEPLAN_MAP_KEY
+  const planLockedText =
+    gym == null
+      ? 'Die Halle ist noch nicht geladen – Bearbeiten geht erst danach.'
+      : 'Die Karte wird gerade auf den neuen Lageplan umgestellt – Bearbeiten ist kurz gesperrt.'
+
+  // Stellt sich erst nach dem Entsperren heraus, dass der Plan veraltet ist (z.B. nach
+  // einem Nachladen), endet die Bearbeitung – die Sperre beim Entsperren allein reicht nicht.
+  useEffect(() => {
+    if (planOutdated && (adminKey != null || movingId != null)) lockAdmin()
+  }, [planOutdated, adminKey, movingId, lockAdmin])
 
   async function handleUnlock(key: string) {
-    if (planOutdated) {
-      throw new Error(
-        'Die Karte wird gerade auf den neuen Lageplan umgestellt – Bearbeiten ist kurz gesperrt.',
-      )
-    }
+    if (planOutdated) throw new Error(planLockedText)
     await verifyGymAdminKey(key)
     setAdminKey(key)
     setUnlockOpen(false)
@@ -595,14 +640,11 @@ export default function GymMap() {
           <div className="flex items-center gap-1.5">
             {/* Wer über die Mini-Karte eines einzelnen Boulders kommt, will nachsehen,
                 nicht sammeln – dann ist der Knopf nur im Weg. */}
-            {!contextBoulderId && (
+            {!contextBoulderId && !movingId && (
               <button
                 type="button"
                 className="rounded-btn border border-border-strong bg-surface-2 px-3 py-1.5 text-[13px] font-bold text-ink"
-                onClick={() => {
-                  setSelectedId(null)
-                  setMode('select')
-                }}
+                onClick={enterSelectMode}
               >
                 Auswählen
               </button>
@@ -656,14 +698,7 @@ export default function GymMap() {
               {mode === 'select' ? 'Boulder für' : 'Challenge'}: {contextSession.name}
             </span>
             {mode === 'browse' && (
-              <button
-                type="button"
-                className="shrink-0 underline"
-                onClick={() => {
-                  setSelectedId(null)
-                  setMode('select')
-                }}
-              >
+              <button type="button" className="shrink-0 underline" onClick={enterSelectMode}>
                 Boulder hinzufügen
               </button>
             )}
@@ -680,7 +715,7 @@ export default function GymMap() {
             <button
               type="button"
               className="shrink-0 underline"
-              onClick={() => (movingId ? setMovingId(null) : setAdminKey(null))}
+              onClick={() => (movingId ? setMovingId(null) : lockAdmin())}
             >
               {movingId ? 'Abbrechen' : 'Beenden'}
             </button>
@@ -705,15 +740,7 @@ export default function GymMap() {
                 const c = panZoom.view
                 const p = { x: c.x + c.w / 2, y: c.y + c.h / 2 }
                 if (movingId && adminKey) {
-                  const id = movingId
-                  setMovingId(null)
-                  moveGymBoulder({ key: adminKey, id, x: p.x, y: p.y, area: areaAt(p.x, p.y) })
-                    .then(refresh)
-                    .catch((err) => {
-                      if (isWrongPasswordError(err)) setAdminKey(null)
-                      setSaveError(errorMessage(err, 'Verschieben fehlgeschlagen.'))
-                      refresh()
-                    })
+                  commitMove(adminKey, movingId, p)
                   return
                 }
                 setPlaceAt(p)
@@ -905,17 +932,14 @@ export default function GymMap() {
               disabled={!adminMode && planOutdated}
               onClick={() => {
                 setMenuOpen(false)
-                if (adminMode) setAdminKey(null)
+                if (adminMode) lockAdmin()
                 else setUnlockOpen(true)
               }}
             >
               {adminMode ? 'Bearbeitung beenden' : 'Lageplan bearbeiten'}
             </button>
             {!adminMode && planOutdated && (
-              <p className="mt-2 text-[13px] text-muted">
-                Die Karte wird gerade auf den neuen Lageplan umgestellt – Bearbeiten ist kurz
-                gesperrt.
-              </p>
+              <p className="mt-2 text-[13px] text-muted">{planLockedText}</p>
             )}
             <button
               type="button"
