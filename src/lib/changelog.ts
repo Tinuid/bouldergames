@@ -13,6 +13,11 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.34.0',
+    date: '29.11.2026',
+    text: 'Besser lesbar: Grauer Text, Abschnittstitel und die orangen Knöpfe haben mehr Kontrast – auch bei hellem Hallenlicht. Die Grad-Zahl auf den Punkten der Hallenkarte ist auf jeder Farbe gut zu erkennen.\nBesser zu treffen: Kleine Knöpfe wie ✎, ⋯, Schließen, die Filter und der Versuchszähler reagieren auf eine größere Fläche. Die Filter-Chips stehen dafür etwas weiter auseinander, und das Minus im kompakten Versuchszähler ist breiter.\nOhne Netz zeigt eine Challenge jetzt „Keine Verbindung“ mit „Erneut versuchen“ statt „nicht gefunden“. Gelöschte Challenges verschwinden aus „Zuletzt gespielt“.\nEin vergrößertes Foto lässt sich jetzt bis in alle Ecken verschieben.\nFür Screenreader und Tastatur: Dialoge haben Namen, der Fokus springt hinein und beim Schließen zurück, Ranglisten und Zähler werden vollständig vorgelesen, und die Boulder der Hallenkarte sind als Liste erreichbar.',
+  },
+  {
     version: '1.33.0',
     date: '29.11.2026',
     text: 'Die Hallenkarte lässt sich besser bedienen: Mit zwei Fingern verschiebst du die Karte jetzt auch, und beim Zoomen bleibt der Plan unter den Fingern. Schnell nacheinander angetippte Nachbar-Boulder werden beide ausgewählt, statt die Karte zurückzusetzen. Die Karte ruckelt beim Zoomen weniger.\nZurück zur Challenge führt jetzt wirklich zurück – kein Hin und Her mehr zwischen Karte und Challenge.\nIn eine beendete Challenge lassen sich von der Karte keine Boulder mehr hinzufügen.\nOhne Netz zeigt die Karte „Erneut versuchen“ und lädt von selbst nach, sobald das Netz zurück ist.\nFür die Pflege des Lageplans: Verschieben behält den Bereich, ein Doppeltipp zum Zoomen verschiebt nichts mehr, und ein abgebrochenes Speichern legt keinen Boulder doppelt an.',
