@@ -118,6 +118,11 @@ export default function SessionView() {
   )
   const phase = useSessionPhase(session)
   const ended = phase === 'ended'
+  // Endet die Challenge, während die Quellenwahl offen ist, verschwindet sie – sonst
+  // führte „Vom Lageplan“ in eine beendete Challenge (MAP-04).
+  useEffect(() => {
+    if (ended) setAddSourceOpen(false)
+  }, [ended])
 
   // Karten-Boulder zu allen übernommenen Bouldern (Migration 0017): liefert das Foto
   // – die tragen bewusst keinen eigenen image_path, sonst löschte das nächtliche
@@ -433,8 +438,10 @@ export default function SessionView() {
   // Lageplan holen. Der zweite Weg führt auf die Karte im Auswahlmodus für genau
   // diese Challenge.
   function openAddBoulder() {
+    if (ended) return
     setAddSourceOpen(true)
   }
+
 
   function openManualBoulder() {
     setAddSourceOpen(false)
@@ -878,7 +885,7 @@ export default function SessionView() {
         requireDifficulty={scoring.mode === 'multiplier' || gameMode.requiresDifficulty}
       />
 
-      {addSourceOpen && (
+      {addSourceOpen && !ended && (
         <div className="sheet-scrim" onClick={() => setAddSourceOpen(false)}>
           <div
             className="sheet"

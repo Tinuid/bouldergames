@@ -58,6 +58,20 @@ export function canControlSession(
 export const canReopenSession = isSessionHost
 export const canDeleteSession = isSessionHost
 
+// Darf dieses Gerät der Challenge Boulder von der Hallenkarte hinzufügen (MAP-04)?
+// Nur solange sie läuft und nur als AKTIVES Mitglied – wie das Hinzufügen in der
+// Challenge selbst. Der Server sperrt Boulder nach Spielende bewusst nicht, darum muss
+// die Karte das selbst prüfen; ohne aktive Teilnahme lehnte die RLS den Insert ab.
+export function canAddBouldersFromMap(
+  session: Pick<Session, 'ends_at'>,
+  participants: readonly Pick<Participant, 'user_id' | 'left_at'>[],
+  userId: string | null,
+  now: number = Date.now(),
+): boolean {
+  if (userId == null || sessionPhase(session, now) === 'ended') return false
+  return participants.some((p) => p.user_id === userId && isActiveParticipant(p))
+}
+
 // Text der Rückfrage beim Verlassen. Der Host wird gewarnt, was ohne ihn nicht mehr geht.
 export function leaveConfirmText(isHost: boolean, sharedControl: boolean): string {
   const base =

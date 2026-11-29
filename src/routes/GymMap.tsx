@@ -22,6 +22,7 @@ import {
   deleteGymBoulder,
   getSessionById,
   listBoulders,
+  listParticipants,
   moveGymBoulder,
   setGymBoulderFeatured,
   setGymBoulderRemoved,
@@ -43,6 +44,7 @@ import SessionPickerSheet from '../components/lageplan/SessionPickerSheet'
 import { Check, ChevronLeft, Crosshair, More, Plus, X } from '../components/icons'
 import type { GymBoulder, GymTickState } from '../types'
 import { errorMessage, isWrongPasswordError } from '../lib/errors'
+import { canAddBouldersFromMap, sessionPhase } from '../lib/sessionPhase'
 
 // Browsen oder Boulder für eine Challenge einsammeln. Der Bearbeitungsmodus hängt
 // bewusst separat an adminKey – man kann auch beim Pflegen etwas auswählen.
@@ -90,10 +92,18 @@ export default function GymMap() {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const [mode, setMode] = useState<MapMode>(startInPickMode ? 'select' : 'browse')
+  // Startet immer im Browse-Modus: `pick=1` greift erst, wenn feststeht, dass man der
+  // Challenge überhaupt etwas hinzufügen darf (MAP-04).
+  const [mode, setMode] = useState<MapMode>('browse')
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [contextSession, setContextSession] = useState<{ id: string; name: string } | null>(null)
+  // canAdd: läuft und man ist aktives Mitglied. Sonst nur ansehen (MAP-04).
+  const [contextSession, setContextSession] = useState<{
+    id: string
+    name: string
+    canAdd: boolean
+    ended: boolean
+  } | null>(null)
   const [highlightIds, setHighlightIds] = useState<Set<string>>(new Set())
 
   // Bearbeitungsmodus. Der Schlüssel lebt nur hier im Speicher – nach einem Reload
@@ -134,10 +144,23 @@ export default function GymMap() {
       return
     }
     let cancelled = false
-    Promise.all([getSessionById(contextSessionId), listBoulders(contextSessionId)])
-      .then(([session, sessionBoulders]) => {
+    Promise.all([
+      getSessionById(contextSessionId),
+      listBoulders(contextSessionId),
+      listParticipants(contextSessionId),
+    ])
+      .then(([session, sessionBoulders, participants]) => {
         if (cancelled) return
-        if (session) setContextSession({ id: session.id, name: session.name })
+        setContextSession(
+          session
+            ? {
+                id: session.id,
+                name: session.name,
+                canAdd: canAddBouldersFromMap(session, participants, userId),
+                ended: sessionPhase(session) === 'ended',
+              }
+            : null,
+        )
         setHighlightIds(
           new Set(
             sessionBoulders.map((b) => b.gym_boulder_id).filter((id): id is string => id != null),
@@ -150,7 +173,17 @@ export default function GymMap() {
     return () => {
       cancelled = true
     }
-  }, [contextSessionId])
+  }, [contextSessionId, userId])
+
+  // „Vom Lageplan“ (pick=1) erst jetzt in den Auswahlmodus – und nur, wenn man der
+  // Challenge auch etwas hinzufügen darf. Einmalig, ein späteres „Fertig“ bleibt.
+  const pickAppliedRef = useRef(false)
+  useEffect(() => {
+    if (pickAppliedRef.current || !startInPickMode || !contextSession?.canAdd) return
+    pickAppliedRef.current = true
+    setSelectedId(null)
+    setMode('select')
+  }, [startInPickMode, contextSession])
 
   // Filterwahl pro Halle gerätelokal merken.
   const gymId = gym?.id
@@ -491,6 +524,16 @@ export default function GymMap() {
 
   async function addToSession(session: MySession | { id: string; name: string }) {
     if (!userId) return
+    // Die Challenge kann inzwischen beendet sein – und der Server sperrt Boulder nach
+    // Spielende nicht. Darum unmittelbar vor dem Einfügen frisch prüfen (MAP-04).
+    const current = await getSessionById(session.id)
+    if (!current) throw new Error('Die Challenge gibt es nicht mehr.')
+    if (sessionPhase(current) === 'ended') {
+      if (contextSessionId === session.id) {
+        setContextSession((prev) => (prev ? { ...prev, canAdd: false, ended: true } : prev))
+      }
+      throw new Error('Die Challenge ist beendet – es lassen sich keine Boulder mehr hinzufügen.')
+    }
     const { added, skipped } = await addBouldersFromGym({
       sessionId: session.id,
       userId,
@@ -695,9 +738,11 @@ export default function GymMap() {
         {contextSession && !adminMode && !contextBoulderId && (
           <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 bg-ink px-4 py-1.5 text-[13px] font-semibold text-white">
             <span className="min-w-0 truncate">
-              {mode === 'select' ? 'Boulder für' : 'Challenge'}: {contextSession.name}
+              {mode === 'select' && contextSession.canAdd ? 'Boulder für' : 'Challenge'}:{' '}
+              {contextSession.name}
+              {contextSession.ended ? ' (beendet)' : ''}
             </span>
-            {mode === 'browse' && (
+            {mode === 'browse' && contextSession.canAdd && (
               <button type="button" className="shrink-0 underline" onClick={enterSelectMode}>
                 Boulder hinzufügen
               </button>
@@ -843,7 +888,7 @@ export default function GymMap() {
                 </button>
               )}
               <div className="ml-auto flex gap-2">
-                {contextSession ? (
+                {contextSession?.canAdd ? (
                   <button
                     type="button"
                     className="rounded-btn bg-accent px-3 py-2 text-[13px] font-bold text-accent-ink disabled:opacity-40"

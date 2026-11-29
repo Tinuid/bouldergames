@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  canAddBouldersFromMap,
   canControlSession,
   canDeleteSession,
   canReopenSession,
@@ -94,6 +95,34 @@ describe('leaveConfirmText', () => {
     const shared = leaveConfirmText(true, true)
     expect(shared).toContain('löschen oder wieder öffnen, bis du wieder beitrittst')
     expect(shared).not.toContain('beenden')
-    expect(leaveConfirmText(true, false)).toContain('die Challenge beenden, löschen oder wieder öffnen')
+    expect(leaveConfirmText(true, false)).toContain(
+      'die Challenge beenden, löschen oder wieder öffnen',
+    )
+  })
+})
+
+describe('canAddBouldersFromMap', () => {
+  const running = { ends_at: null }
+  const me = { user_id: 'u1', left_at: null }
+
+  it('erlaubt das Hinzufügen nur aktiven Mitgliedern einer laufenden Challenge', () => {
+    expect(canAddBouldersFromMap(running, [me], 'u1')).toBe(true)
+  })
+
+  it('sperrt eine beendete Challenge', () => {
+    expect(canAddBouldersFromMap({ ends_at: '2026-01-01T00:00:00Z' }, [me], 'u1')).toBe(false)
+  })
+
+  it('lässt eine Challenge mit künftigem Endzeitpunkt zu', () => {
+    const now = Date.parse('2026-01-01T00:00:00Z')
+    expect(canAddBouldersFromMap({ ends_at: '2026-01-02T00:00:00Z' }, [me], 'u1', now)).toBe(true)
+  })
+
+  it('sperrt Ausgetretene, Fremde und Geräte ohne Identität', () => {
+    expect(canAddBouldersFromMap(running, [{ user_id: 'u1', left_at: '2026-01-01' }], 'u1')).toBe(
+      false,
+    )
+    expect(canAddBouldersFromMap(running, [{ user_id: 'u2', left_at: null }], 'u1')).toBe(false)
+    expect(canAddBouldersFromMap(running, [me], null)).toBe(false)
   })
 })
