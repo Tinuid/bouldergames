@@ -104,7 +104,6 @@ export default function BoulderCard({
           type="button"
           onClick={onOpenRanking}
           disabled={!onOpenRanking}
-          aria-label="Rangliste anzeigen"
           title="Rangliste anzeigen"
           className={`-my-1 flex min-w-0 flex-1 items-center gap-[13px] rounded-[12px] border border-border px-2 py-1 text-left transition enabled:hover:border-border-strong enabled:hover:bg-surface-2 enabled:active:scale-[0.99] disabled:border-transparent disabled:px-0`}
         >
@@ -131,6 +130,7 @@ export default function BoulderCard({
                 Boulder der Woche ×2
               </span>
             )}
+            {onOpenRanking && <span className="sr-only"> – Rangliste anzeigen</span>}
           </span>
         </button>
         <div className="flex shrink-0 items-center gap-2">

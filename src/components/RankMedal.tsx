@@ -50,6 +50,7 @@ export default function RankMedal({ rank, className = '' }: { rank: number; clas
             : undefined
         }
       >
+        <span className="sr-only">Platz </span>
         {rank}
       </span>
     </span>

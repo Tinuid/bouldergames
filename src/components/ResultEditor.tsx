@@ -162,6 +162,14 @@ export default function ResultEditor({
     misses > 0 ? 'border-bad bg-bad-soft text-bad' : 'border-border-strong bg-surface-2 text-ink'
   // Trennlinie im geteilten Knopf: Tailwind-Opacity greift auf den var(--…)-Tokens nicht.
   const dividerStyle = { borderRight: '1px solid color-mix(in srgb, var(--bad) 30%, transparent)' }
+  // Screenreader-Beschriftungen nennen, was sichtbar ist (Zählerstand) und – in den kompakten
+  // Zeilen – für wen eingetragen wird; sonst landen Ergebnisse leicht bei der falschen Person.
+  const forWhom = compact && label ? ` für ${label}` : ''
+  const addMissLabel =
+    misses === 0
+      ? `Fehlversuch zählen${forWhom}`
+      : `${misses} ${misses === 1 ? 'Fehlversuch' : 'Fehlversuche'}${forWhom} – einen mehr`
+  const removeMissLabel = `Einen Fehlversuch weniger${forWhom}`
 
   if (compact) {
     return (
@@ -170,8 +178,11 @@ export default function ResultEditor({
         title={lockedReason}
         className="m-0 min-w-0 border-0 p-0 disabled:opacity-60"
       >
+        <legend className="sr-only">Ergebnis für {label}</legend>
         <div className="flex items-center gap-2 border-t border-border py-2.5">
-          <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{label}</span>
+          <span aria-hidden="true" className="min-w-0 flex-1 truncate text-[14px] font-medium">
+            {label}
+          </span>
           <div className="flex gap-1.5">
             {single && chosen ? (
               // Gewählt: ein Knopf so breit wie beide zusammen (34 + 6 + 72), Zeilen bleiben bündig.
@@ -179,8 +190,8 @@ export default function ResultEditor({
                 onClick={resetSingle}
                 aria-label={
                   chosen === 'flash'
-                    ? 'Geflasht – antippen zum Zurücksetzen'
-                    : 'Nope – antippen zum Zurücksetzen'
+                    ? `Geflasht${forWhom} – antippen zum Zurücksetzen`
+                    : `Nope${forWhom} – antippen zum Zurücksetzen`
                 }
                 title="Antippen zum Zurücksetzen"
                 className={`flex h-[34px] w-[112px] items-center justify-center gap-1.5 rounded-[10px] border font-display text-[13px] font-bold transition ${
@@ -201,7 +212,7 @@ export default function ResultEditor({
               <>
                 <button
                   onClick={() => selectSingle('nope')}
-                  aria-label="Nope – nicht geflasht"
+                  aria-label={`Nope – nicht geflasht${forWhom}`}
                   title="Nope – nicht geflasht"
                   className={`flex h-[34px] w-[34px] items-center justify-center rounded-[10px] border text-[17px] transition ${INACTIVE_CLS}`}
                 >
@@ -209,7 +220,7 @@ export default function ResultEditor({
                 </button>
                 <button
                   onClick={() => selectSingle('flash')}
-                  aria-label="Flash"
+                  aria-label={`Flash${forWhom}`}
                   title="Flash"
                   className={`flex h-[34px] w-[72px] items-center justify-center rounded-[10px] border text-[18px] transition ${INACTIVE_CLS}`}
                 >
@@ -223,7 +234,7 @@ export default function ResultEditor({
                   <button
                     key={o.status}
                     onClick={() => selectStatus(o.status)}
-                    aria-label={o.label}
+                    aria-label={`${o.label}${forWhom}`}
                     title={o.label}
                     aria-pressed={active}
                     className={`flex h-[34px] w-[34px] items-center justify-center rounded-[10px] border text-[16px] transition ${
@@ -244,7 +255,7 @@ export default function ResultEditor({
                   <button
                     onClick={removeMiss}
                     disabled={minusDisabled}
-                    aria-label="Ein Versuch weniger"
+                    aria-label={removeMissLabel}
                     title="Ein Versuch weniger"
                     className="flex w-7 shrink-0 items-center justify-center transition disabled:opacity-35"
                     style={dividerStyle}
@@ -254,7 +265,7 @@ export default function ResultEditor({
                 )}
                 <button
                   onClick={addMiss}
-                  aria-label="Ein Versuch mehr"
+                  aria-label={addMissLabel}
                   title="Ein Versuch mehr"
                   className="flex min-w-[34px] items-center justify-center px-1.5"
                 >
@@ -278,6 +289,7 @@ export default function ResultEditor({
       title={lockedReason}
       className="m-0 min-w-0 border-0 p-0 disabled:opacity-60"
     >
+      <legend className="sr-only">Dein Ergebnis</legend>
       <div className="flex flex-col">
         {single && chosen ? (
           // Gewählt: ein Knopf über die volle Breite, gleiche Höhe wie vorher (die Karte springt
@@ -361,7 +373,7 @@ export default function ResultEditor({
                   <button
                     onClick={removeMiss}
                     disabled={minusDisabled}
-                    aria-label="Ein Versuch weniger"
+                    aria-label={removeMissLabel}
                     title="Ein Versuch weniger"
                     className="flex w-10 shrink-0 items-center justify-center transition disabled:opacity-35"
                     style={dividerStyle}
@@ -371,7 +383,7 @@ export default function ResultEditor({
                 )}
                 <button
                   onClick={addMiss}
-                  aria-label="Ein Versuch mehr"
+                  aria-label={addMissLabel}
                   title="Ein Versuch mehr"
                   className="flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1.5 py-2.5"
                 >

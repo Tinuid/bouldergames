@@ -65,7 +65,6 @@ export default function Leaderboard({
                 type="button"
                 disabled={!onSelectPlayer}
                 onClick={() => onSelectPlayer?.(row.participant)}
-                aria-label={`Details zu ${row.participant.display_name}`}
                 className="flex w-full items-center gap-3 rounded-sm2 px-3 py-2.5 text-left transition enabled:hover:bg-surface-2"
               >
                 <RankMedal rank={row.rank} />
@@ -89,6 +88,7 @@ export default function Leaderboard({
                 </div>
                 <span className="font-num text-[30px] font-bold leading-none tracking-[-0.02em] tabular-nums">
                   {row.score}
+                  <span className="sr-only"> Punkte{onSelectPlayer ? ' – Details anzeigen' : ''}</span>
                 </span>
               </button>
             </li>

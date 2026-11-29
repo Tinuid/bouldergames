@@ -82,7 +82,12 @@ function ResultCell({
   showAttempts: boolean
 }) {
   if (!result || result.status === 'open') {
-    return <div className="flex items-center justify-center text-[15px] text-muted">–</div>
+    return (
+      <div className="flex items-center justify-center text-[15px] text-muted">
+        <span aria-hidden="true">–</span>
+        <span className="sr-only">noch nicht versucht</span>
+      </div>
+    )
   }
   return (
     <div className="flex flex-col items-center gap-0.5 text-center">
@@ -91,6 +96,7 @@ function ResultCell({
         className={`font-num text-[18px] font-bold tabular-nums ${highlight ? 'text-ok' : 'text-ink'}`}
       >
         {points}
+        <span className="sr-only"> Punkte</span>
       </span>
       {showAttempts && result.status !== 'flash' && result.attempts > 1 && (
         <span className="text-[11px] text-muted">{result.attempts} Versuche</span>
@@ -223,11 +229,11 @@ export default function PlayerDetail({
                   type="button"
                   disabled={!onSelectBoulder}
                   onClick={() => onSelectBoulder?.(b.id)}
-                  aria-label={`Zu Boulder ${b.seq} springen`}
                   className="card grid w-full grid-cols-[1fr_auto_auto] items-center gap-2 !px-3 !py-2.5 text-left transition enabled:hover:bg-surface-2"
                 >
                   <BoulderTag boulder={b} />
                   <div className="w-[88px]">
+                    <span className="sr-only">{participant.display_name}: </span>
                     <ResultCell
                       result={their}
                       points={tp}
@@ -236,6 +242,7 @@ export default function PlayerDetail({
                     />
                   </div>
                   <div className="w-[88px]">
+                    <span className="sr-only">Du: </span>
                     <ResultCell
                       result={mine}
                       points={mp}
@@ -243,6 +250,7 @@ export default function PlayerDetail({
                       showAttempts={showAttempts}
                     />
                   </div>
+                  {onSelectBoulder && <span className="sr-only"> – zum Boulder springen</span>}
                 </button>
               )
             })}
@@ -278,7 +286,6 @@ export default function PlayerDetail({
                   type="button"
                   disabled={!onSelectBoulder}
                   onClick={() => onSelectBoulder?.(b.id)}
-                  aria-label={`Zu Boulder ${b.seq} springen`}
                   className="card flex w-full items-center gap-3 !px-3 !py-2.5 text-left transition enabled:hover:bg-surface-2"
                 >
                   <div className="min-w-0 flex-1">
@@ -292,6 +299,10 @@ export default function PlayerDetail({
                   )}
                   <span className="w-[44px] text-right font-num text-[20px] font-bold tabular-nums">
                     {pointsOf(r)}
+                    <span className="sr-only">
+                      {' '}
+                      Punkte{onSelectBoulder ? ' – zum Boulder springen' : ''}
+                    </span>
                   </span>
                 </button>
               )

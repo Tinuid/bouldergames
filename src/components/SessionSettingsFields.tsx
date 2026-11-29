@@ -340,17 +340,24 @@ function RuleRow({
         {icon}
       </span>
       <span className="flex-1 text-[15px] font-medium">{label}</span>
-      <div className="stepper">
+      <div className="stepper" role="group" aria-label={label}>
         <button
           type="button"
           className="step-btn"
           onClick={() => set(value - 1)}
-          aria-label="weniger"
+          aria-label={`${label}: weniger (jetzt ${value})`}
         >
           <Down className="text-[16px]" />
         </button>
-        <span className="step-val">{value}</span>
-        <button type="button" className="step-btn" onClick={() => set(value + 1)} aria-label="mehr">
+        <span className="step-val" aria-live="polite">
+          {value}
+        </span>
+        <button
+          type="button"
+          className="step-btn"
+          onClick={() => set(value + 1)}
+          aria-label={`${label}: mehr (jetzt ${value})`}
+        >
           <Up className="text-[16px]" />
         </button>
       </div>
