@@ -5,7 +5,15 @@ import { useRealtimeGym } from '../hooks/useRealtimeGym'
 import { useSvgPanZoom } from '../hooks/useSvgPanZoom'
 import { useDialogEscape } from '../hooks/useDialogEscape'
 import { DEFAULT_GYM_SLUG } from '../lib/gyms'
-import { areaAfterMove, areaAt, areaLabel, LAGEPLAN_MAP_KEY, LAGEPLAN_VIEWBOX } from '../lib/areas'
+import {
+  areaAfterMove,
+  areaAt,
+  areaLabel,
+  HALL_AREAS,
+  LAGEPLAN_MAP_KEY,
+  LAGEPLAN_VIEWBOX,
+} from '../lib/areas'
+import { keyboardListEntries } from '../lib/mapList'
 import { difficultyLabel } from '../lib/difficulty'
 import { isBoulderOfWeek } from '../lib/scoring'
 import {
@@ -272,6 +280,7 @@ export default function GymMap() {
           id: b.id,
           x: b.x,
           y: b.y,
+          area: b.area,
           color: b.color,
           label: difficultyLabel(b.difficulty) ?? '?',
           tick,
@@ -443,6 +452,16 @@ export default function GymMap() {
   }, [rawDots, panZoom.zoomQ])
 
   const visibleDots = useMemo(() => dots.filter((d) => !d.dimmed), [dots])
+  // Tastatur-/Screenreader-Liste: aus den gespeicherten Positionen (nicht den entzerrten),
+  // damit die Reihenfolge beim Zoomen nicht springt.
+  const listEntries = useMemo(
+    () =>
+      keyboardListEntries(
+        rawDots.filter((d) => !d.dimmed),
+        HALL_AREAS.map((a) => a.id),
+      ),
+    [rawDots],
+  )
   stateRef.current = { visibleDots, adminMode, movingId, adminKey, mode }
 
   // Ist ein einzelner Boulder gemeint, den einmalig auswählen – der Fokus-Effekt
@@ -917,13 +936,20 @@ export default function GymMap() {
         )}
 
         {/* Eine SVG-Karte ist für einen Screenreader nicht navigierbar – darum
-            zusätzlich die gefilterten Boulder als Liste. Nebeneffekt: das ist in
-            Etappe 2 die fertige Oberfläche für die Mehrfachauswahl. */}
-        <ul className="sr-only">
-          {visibleDots.map((d) => (
+            zusätzlich die gefilterten Boulder als Liste (räumlich sortiert, gleichlautende
+            Einträge durchnummeriert). Unsichtbar, bis ein Eintrag den Tastaturfokus hat –
+            dann erscheint sie als Panel über der Karte (MAP-09). Das sr-only sitzt am <ul>,
+            darum blendet focus-within die ganze Liste ein; am Button allein bliebe er vom
+            Eltern-Clip verdeckt. */}
+        <ul
+          aria-label="Boulder auf der Karte"
+          className="sr-only focus-within:not-sr-only focus-within:absolute focus-within:inset-x-3 focus-within:top-3 focus-within:z-[65] focus-within:max-h-[45%] focus-within:overflow-y-auto focus-within:rounded-card focus-within:border focus-within:border-border focus-within:bg-surface focus-within:p-1.5 focus-within:shadow-lg"
+        >
+          {listEntries.map((d) => (
             <li key={d.id}>
               <button
                 type="button"
+                className="block w-full rounded-sm2 px-3 py-2.5 text-left text-[14px] text-ink outline-none focus:bg-accent-soft focus:ring-2 focus:ring-accent aria-pressed:font-bold"
                 aria-pressed={mode === 'select' ? selectedIds.has(d.id) : undefined}
                 onClick={() => {
                   if (mode !== 'select') {
@@ -938,7 +964,7 @@ export default function GymMap() {
                   })
                 }}
               >
-                {d.aria}
+                {d.label}
               </button>
             </li>
           ))}

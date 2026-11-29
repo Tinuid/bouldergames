@@ -572,6 +572,11 @@ riesiger Punkt sichtbar wird. Getroffen wird über `nearestDot` im Screen statt 
 Kreis – die Punktebene ist `pointer-events: none`, sonst löste ein Pan, das auf einem Punkt endet,
 eine Auswahl aus. Gefilterte Punkte werden ausgegraut (nicht versteckt, sonst verliert die Karte ihre
 räumliche Aussage) und fliegen aus dem Treffer-Test.
+Neben dem SVG liegt die Boulder-Liste für Tastatur und Screenreader (`keyboardListEntries` in
+`src/lib/mapList.ts`, seit 1.34.0): nach Bereich (Reihenfolge `HALL_AREAS`) und von links nach rechts
+sortiert, gleichlautende Einträge mit „2 von 3, von links“. Sie ist `sr-only`, bis ein Eintrag den Fokus
+hat (`focus-within:not-sr-only` am `<ul>`), dann erscheint sie als Panel über der Karte. Das Detail-Sheet
+nimmt beim Öffnen den Fokus und schließt mit Escape.
 
 **Brücke Karte ↔ Challenge (Migration `0017`).** `boulders.gym_boulder_id` hält fest, aus welchem
 Karten-Boulder ein Session-Boulder übernommen wurde. Der Link ist **Provenienz, kein Spiegel**: Grad und
