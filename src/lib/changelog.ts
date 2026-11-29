@@ -13,6 +13,11 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.33.0',
+    date: '29.11.2026',
+    text: 'Die Hallenkarte lässt sich besser bedienen: Mit zwei Fingern verschiebst du die Karte jetzt auch, und beim Zoomen bleibt der Plan unter den Fingern. Schnell nacheinander angetippte Nachbar-Boulder werden beide ausgewählt, statt die Karte zurückzusetzen. Die Karte ruckelt beim Zoomen weniger.\nZurück zur Challenge führt jetzt wirklich zurück – kein Hin und Her mehr zwischen Karte und Challenge.\nIn eine beendete Challenge lassen sich von der Karte keine Boulder mehr hinzufügen.\nOhne Netz zeigt die Karte „Erneut versuchen“ und lädt von selbst nach, sobald das Netz zurück ist.\nFür die Pflege des Lageplans: Verschieben behält den Bereich, ein Doppeltipp zum Zoomen verschiebt nichts mehr, und ein abgebrochenes Speichern legt keinen Boulder doppelt an.',
+  },
+  {
     version: '1.32.0',
     date: '29.11.2026',
     text: 'Mehr Ordnung bei den Rechten: „Challenge löschen“ und „Wieder öffnen“ gibt es nur noch für den Host.\nNeue Challenges starten mit „Alle dürfen die Challenge beenden“ ausgeschaltet – wer möchte, schaltet es beim Erstellen oder später in den Einstellungen ein.\nVerlässt der Host die Challenge, sagt ihm die Rückfrage vorher, was ohne ihn nicht mehr geht – bis er wieder beitritt.',

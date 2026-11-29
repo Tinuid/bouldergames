@@ -13,6 +13,10 @@ ohne geteilte Steuerung, Ergebnisse fest an ihre Session gebunden, ein ausgetret
 Rechte. Serverseitig wirkt das erst, wenn `0026` eingespielt ist; was danach bewusst offen bleibt, steht
 unten unter DB-03 (Rest).
 
+Das Release „Hallenkarte“ (1.33.0, ohne Migration) hat MAP-01, MAP-02, MAP-04 bis MAP-08, MAP-12 bis
+MAP-15, MAP-22, MAP-24, MAP-40 und CS-11 behoben (MAP-03 und MAP-39 schon mit 1.31.0). Für MAP-02 ist das
+Zurücksetzen der Zustände die endgültige Lösung; der Reducer aus MAP-11 bleibt zurückgestellt (siehe unten).
+
 ## Datenbank und Speicher
 
 | ID | Risiko | Warum akzeptiert |
@@ -40,7 +44,7 @@ unten unter DB-03 (Rest).
 |---|---|---|
 | UI-04 | Android-Zurück schließt keine Overlays, sondern verlässt die Challenge. | Bräuchte History-Einträge je Overlay; mit dem Refactor von `SessionView` neu angehen. |
 | UI-16 / MAP-29 | Dialoge ohne Fokusfalle und ohne Fokus-Rückgabe. | Escape, `aria-modal` und Scroll-Sperre sind da; ein gemeinsamer `useDialogFocus` kommt mit dem Refactor. |
-| UI-27 / MAP-11 | `SessionView` und `GymMap` sind sehr große Komponenten. | Refactor bewusst zurückgestellt; die Vorschläge stehen in `audit/3-session-ui.md` §3 und `audit/4-hallenkarte.md` §3. |
+| UI-27 / MAP-11 | `SessionView` und `GymMap` sind sehr große Komponenten; `GymMap` hält seine Modi in losen Flags statt in einer Modus-Maschine. | Refactor bewusst zurückgestellt; die Vorschläge stehen in `audit/3-session-ui.md` §3 und `audit/4-hallenkarte.md` §3. Die bekannten ungültigen Kombinationen räumen seit 1.33.0 `enterSelectMode` und `lockAdmin` ab (MAP-02). |
 | OPS-02 | Kein Versions-Gate: alte Bundles schreiben nach bedeutungsändernden Migrationen weiter. | Ersatz: solche Migrationen erst ausrollen, wenn die Vorversion einige Tage draußen ist (CLAUDE.md, PWA-Update). |
 | OPS-09 | Die Update-Aktivierung in einem Tab lädt alle anderen Tabs ohne Dialog-Prüfung neu. | Die PWA läuft praktisch in einem Fenster; der Fall ist selten. |
 | OPS-10 | Die `dialogOpen()`-Heuristik blockiert grob und schützt Formulare außerhalb von Dialogen nicht. | Das Update-Banner lässt den Nutzer selbst neu laden; Formulare außerhalb von Dialogen sind kurz. |

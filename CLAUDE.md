@@ -412,6 +412,11 @@ ein **Anfragezähler je Tabelle** verwirft Antworten, die von einer neueren Anfr
 Rejoin), beim Zurückkehren in die App (`visibilitychange`), bei `online` und `pageshow` wird alles neu
 geladen (gedrosselt auf 2 s), weil Realtime verpasste Ereignisse nicht nachliefert. Fehler beim
 Nachladen im Hintergrund werden still verworfen – der Fehlerbildschirm gilt nur fürs erste Laden.
+`useRealtimeGym` (Hallenkarte) folgt seit 1.33.0 demselben Muster (Anfragezähler je Tabelle, gesammelte
+Katalog-Ereignisse, gedrosseltes Nachladen bei `SUBSCRIBED`/`visibilitychange`/`online`/`pageshow`); die
+Aufwach-Auslöser hängen dort **nicht** an der geladenen Halle, damit ein gescheitertes erstes Laden
+(Funkloch) bei Netz-Rückkehr nachgeholt wird. Erfolg räumt den Fehler ab, das Banner hat „Erneut
+versuchen“ (`retry`), und Marken laden nach dem Setzen nur sich selbst nach (`refreshTicks`).
 
 **Ergebnis-Eingabe speichert seriell (seit 1.31.0).** `ResultEditor.onSave` gibt ein Promise zurück;
 `handleSaveResult` in `SessionView` zeigt den Toast und wirft danach weiter. Jeder Editor hat eine
@@ -513,7 +518,10 @@ hier **und** eine Migration, weil das Vokabular als CHECK-Constraint gespiegelt 
 macht Punkt-in-Polygon (Even-Odd-Ray-Cast über alle Teilflächen, rückwärts iteriert, damit bei
 Überlappungen die oben liegende Fläche gewinnt) – aber **nur als Vorbelegung** beim Setzen: die
 Flächen sind nicht-konvexe Bänder, in deren Konkavität der Test falsch liegt. Darum ist `area` eine
-gespeicherte, im Dialog änderbare Spalte und wird nie zur Renderzeit abgeleitet.
+gespeicherte, im Dialog änderbare Spalte und wird nie zur Renderzeit abgeleitet. Beim **Verschieben**
+(seit 1.33.0) bleibt der gespeicherte, womöglich von Hand korrigierte Bereich stehen: `areaAfterMove`
+rät nur neu, wenn bisher keiner gesetzt war oder der Punkt mehr als `AREA_KEEP_TOLERANCE` außerhalb
+liegt; ein Wechsel erscheint als Hinweis.
 
 **Kartenstil getrennt von der Geometrie.** `src/lib/mapStyle.ts` beschreibt, **wie** der Grundriss
 gezeichnet wird; `MAP_STYLE` wählt die aktive Variante. `'handdrawn'` (aktiv) übernimmt Farben und
@@ -532,7 +540,16 @@ man nicht brechen darf: (1) `view.w/view.h` folgt immer dem Seitenverhältnis de
 `preserveAspectRatio` die Identität ist und Bildschirm ⇄ User eine simple Affine bleibt; (2) die
 `viewBox` wird **imperativ** gesetzt, nie als React-Attribut – sonst würfe jedes Re-Rendering während
 einer Geste den Ausschnitt auf den veralteten State zurück, und ein Pan würde hunderte SVG-Knoten pro
-Frame neu rendern. Der Zoom landet nur **gequantelt** im State (Punkt- und Label-Größen hängen daran).
+Frame neu rendern. Der Zoom landet nur **gequantelt** im State (Punkt- und Label-Größen hängen daran),
+seit 1.33.0 **logarithmisch** (`quantizeZoom`: sechs Stufen je Verdopplung, rund 22 insgesamt) – linear
+wechselte die Stufe fast in jedem Pinch-Frame. Der Pinch läuft über `pinchStep` (rein, getestet): Anker
+ist der User-Punkt unter der **alten** Fingermitte, er landet unter der neuen – nur so verschiebt
+Zwei-Finger-Ziehen die Karte. Die Breite wird vor dem Verankern begrenzt (sonst driftete die Karte am
+Zoom-Anschlag). Nach `pointerup`/`pointercancel` mit verbleibenden Fingern setzt `resyncGesture` die
+Pan-Referenz neu. Tipp oder Doppeltipp entscheidet `classifyPointerUp`: ein Doppeltipp zählt nur, wenn
+der erste Tipp **nichts** getroffen hat (`onTap` gibt `true` zurück, wenn er einen Punkt traf) – sonst
+setzte ein schnelles Antippen zweier Nachbarpunkte die Karte zurück. Mit `deferTap` hält der Hook einen
+Tipp `DOUBLE_TAP_MS` zurück und meldet ihn nur, wenn kein Doppeltipp und keine andere Geste folgt.
 Punkte skalieren gedämpft (`dotRadius`), damit beim Hineinzoomen mehr Plan und nicht nur ein
 riesiger Punkt sichtbar wird. Getroffen wird über `nearestDot` im Screen statt per `onClick` am
 Kreis – die Punktebene ist `pointer-events: none`, sonst löste ein Pan, das auf einem Punkt endet,
@@ -564,9 +581,22 @@ eingefügten Zeilen derselben Anweisung und nummeriert korrekt in Array-Reihenfo
 Tipp sammelt statt das Detail-Sheet zu öffnen; die Aktionsleiste sitzt im `footer`-Slot von
 `MapFilterBar`. Aus einer Challenge führt „Auf der Karte zeigen" auf `/karte?session=<id>` (Boulder
 hervorgehoben, Ausschnitt eingepasst) und „+ Hinzufügen → Vom Lageplan" auf `/karte?session=<id>&pick=1`
-(startet direkt im Auswahlmodus und fügt ohne Zwischendialog in genau diese Challenge ein). Die
+(wechselt in den Auswahlmodus und fügt ohne Zwischendialog in genau diese Challenge ein). Die
 Vorauswahl für eine **neue** Challenge reist bewusst im Router-State nach `/create` und nicht in der URL –
 sie ist flüchtig und muss einen Reload nicht überleben.
+Seit 1.33.0 prüft die Karte die Kontext-Challenge: Hinzufügen nur, solange sie läuft und man **aktives**
+Mitglied ist (`canAddBouldersFromMap` in `sessionPhase.ts`, über `getSessionById` + `listParticipants`);
+sonst zeigt das Banner sie nur an und `pick=1` wird ignoriert – darum startet die Karte immer im
+Browse-Modus und wechselt erst nach der Prüfung. Unmittelbar vor dem Einfügen liest `addToSession` die
+Challenge noch einmal frisch: `boulders` hat bewusst keine Sperre nach Spielende. `SessionView` blendet
+„Vom Lageplan“ nach Spielende aus.
+**Rückweg ohne History-Schleife (`src/lib/mapReturn.ts`).** Alle drei Wege aus der Challenge auf die Karte
+geben den Router-State `{ fromSession }` mit. Kopf-Link „Challenge“ und das Schließen des vorausgewählten
+Boulders gehen dann per `navigate(-1)` zurück (`mapBackAction`, nur wenn `history.state.idx > 0`), sonst per
+`replace` – nie per Push, sonst wuchs der Stack Challenge ⇄ Karte mit jeder Runde. Weil `navigate(-1)` kein
+`?boulder=` mitnehmen kann, reist die Karten-Boulder-Id über eine flüchtige Übergabe im Speicher
+(`rememberMapReturn`/`peekMapReturn`/`clearMapReturn`, 30 s gültig), die `SessionView` wie `?boulder=`
+auswertet. Das Zurückspringen beim Schließen hängt an genau der vorausgewählten Boulder-Id.
 
 **Boulder der Woche (Migration `0020`).** Hallenweit ist höchstens **ein** Karten-Boulder markiert
 (`gym_boulders.featured_at`, partieller Unique-Index je `gym_id`). Gesetzt wird im normalen
@@ -615,7 +645,17 @@ liegen `+`/`-`/`0` auf der fokussierten Karte.
 **Verschieben per zweitem Tipp, nicht per Drag.** Im Bearbeitungsmodus wird ein Punkt ausgewählt,
 „Verschieben" scharfgeschaltet und die neue Position angetippt. Ein Ein-Finger-Drag am Punkt wäre
 nicht vom Verschieben der Karte zu unterscheiden. `useSvgPanZoom` liefert `onLongPress` und
-`disabled` bereits mit, falls später doch ein Drag dazukommen soll.
+`disabled` bereits mit, falls später doch ein Drag dazukommen soll. Seit 1.33.0 schreibt erst ein Tipp,
+der sicher kein Teil eines Doppeltipps ist (`deferTap`); Tipp und „Hierhin“ laufen über **ein**
+`commitMove`. Wechsel nach „Auswählen“, „Bearbeitung beenden“/„Beenden“ und das Sperren (`lockAdmin`)
+räumen `movingId`, `placeAt` und `editing` ab; „Auswählen“ ist ausgeblendet, solange verschoben wird. Das
+abgelehnte Passwort im Bearbeiten-Dialog nutzt `lockAdmin` bewusst **nicht** (Dialog und Eingaben bleiben
+für den zweiten Versuch). Die Plan-Sperre ist fail-closed: `planOutdated` gilt auch, solange `gym` nicht
+geladen ist, und beendet eine laufende Bearbeitung, sobald der Plan sich als veraltet herausstellt.
+Speichern im Dialog (`handleDialogSubmit`): Position, Foto und Markierung kommen aus dem **aktuellen**
+`boulders`-Eintrag; direkt nach dem Upsert wird der gespeicherte Boulder zum `editing` (ein zweiter Versuch
+nach einem Teilfehler legt keinen zweiten an – `MapBoulderDialog` belegt darum nur beim Öffnen vor); ein
+hochgeladenes Foto, auf das noch kein gespeicherter Boulder verweist, wird im Fehlerfall wieder gelöscht.
 
 **Verlassen behält die Ergebnisse (Migration `0023`).** „Verlassen“ löscht die Teilnehmer-Zeile
 nicht mehr (früher fielen per Cascade alle eigenen Ergebnisse weg), sondern setzt
