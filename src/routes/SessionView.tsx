@@ -572,21 +572,21 @@ export default function SessionView() {
       <div className="mb-3.5 flex items-center justify-between">
         <Link
           to="/"
-          className="inline-flex items-center gap-0.5 text-[15px] font-semibold text-muted hover:text-ink"
+          className="hit inline-flex items-center gap-0.5 text-[15px] font-semibold text-muted hover:text-ink"
         >
           <ChevronLeft className="text-[18px]" />
           Übersicht
         </Link>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-3">
           <button
-            className="text-[15px] font-semibold text-muted hover:text-ink"
+            className="hit text-[15px] font-semibold text-muted hover:text-ink"
             onClick={handleLeave}
           >
             Verlassen
           </button>
           <button
             type="button"
-            className="flex h-8 w-8 items-center justify-center rounded-[9px] text-muted transition hover:bg-surface-2 hover:text-ink"
+            className="hit flex h-8 w-8 items-center justify-center rounded-[9px] text-muted transition hover:bg-surface-2 hover:text-ink"
             onClick={() => setMenuOpen(true)}
             aria-label="Weitere Aktionen"
             title="Weitere Aktionen"
@@ -623,7 +623,7 @@ export default function SessionView() {
             {canReopen && (
               <button
                 type="button"
-                className="shrink-0 text-[13px] font-bold text-accent-text"
+                className="hit shrink-0 text-[13px] font-bold text-accent-text"
                 onClick={() => handleSetEnded(false)}
               >
                 Wieder öffnen
@@ -717,7 +717,7 @@ export default function SessionView() {
           </h2>
           {!ended && (
             <button
-              className="flex items-center gap-1 text-[12px] font-bold text-accent-text"
+              className="hit flex items-center gap-1 text-[12px] font-bold text-accent-text"
               onClick={openAddBoulder}
             >
               <Plus className="text-[15px]" />
@@ -735,14 +735,14 @@ export default function SessionView() {
                   {filtering && (
                     <button
                       type="button"
-                      className="text-[13px] font-semibold text-accent-text"
+                      className="hit text-[13px] font-semibold text-accent-text"
                       onClick={resetFilters}
                     >
                       Zurücksetzen
                     </button>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-3">
                   {availableDifficulties.map((d) => {
                     const selected = filterDifficulty === d.code
                     return (
@@ -756,7 +756,7 @@ export default function SessionView() {
                             ? `Schwierigkeit ${d.label}`
                             : `Grad ${d.label}`
                         }
-                        className={`flex h-[30px] w-[30px] items-center justify-center rounded-lg border font-num text-[14px] font-bold transition active:scale-90 ${
+                        className={`hit flex h-8 w-8 items-center justify-center rounded-lg border font-num text-[14px] font-bold transition active:scale-90 ${
                           selected
                             ? 'border-accent bg-accent text-accent-ink'
                             : 'border-border-strong bg-surface-2 text-ink'
@@ -777,14 +777,14 @@ export default function SessionView() {
                   {filtering && availableDifficulties.length === 0 && (
                     <button
                       type="button"
-                      className="text-[13px] font-semibold text-accent-text"
+                      className="hit text-[13px] font-semibold text-accent-text"
                       onClick={resetFilters}
                     >
                       Zurücksetzen
                     </button>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-4">
                   {availableColors.map((c) => {
                     const selected = filterColor === c.name
                     return (
@@ -795,7 +795,7 @@ export default function SessionView() {
                         title={c.name}
                         aria-label={c.name}
                         aria-pressed={selected}
-                        className={`h-6 w-6 rounded-full transition active:scale-90 ${
+                        className={`hit h-7 w-7 rounded-full transition active:scale-90 ${
                           selected
                             ? 'scale-110 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.14),0_0_0_2px_var(--surface),0_0_0_4px_var(--accent)]'
                             : 'shadow-[inset_0_0_0_1px_rgba(0,0,0,0.14)]'
@@ -810,7 +810,7 @@ export default function SessionView() {
 
             <button
               type="button"
-              className={`chip flex-row items-center justify-center gap-2 py-2.5 text-[13px] font-semibold ${hideDone ? 'is-active' : ''}`}
+              className={`chip hit flex-row items-center justify-center gap-2 py-2.5 text-[13px] font-semibold ${hideDone ? 'is-active' : ''}`}
               onClick={() => setHideDone((v) => !v)}
               aria-pressed={hideDone}
             >
@@ -821,7 +821,7 @@ export default function SessionView() {
             {sharedScoring && (
               <button
                 type="button"
-                className={`chip flex-row items-center justify-center gap-2 py-2.5 text-[13px] font-semibold ${hideOthers ? 'is-active' : ''}`}
+                className={`chip hit flex-row items-center justify-center gap-2 py-2.5 text-[13px] font-semibold ${hideOthers ? 'is-active' : ''}`}
                 onClick={toggleHideOthers}
                 aria-pressed={hideOthers}
               >

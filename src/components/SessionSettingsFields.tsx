@@ -343,7 +343,7 @@ function RuleRow({
       <div className="stepper" role="group" aria-label={label}>
         <button
           type="button"
-          className="step-btn"
+          className="step-btn hit"
           onClick={() => set(value - 1)}
           aria-label={`${label}: weniger (jetzt ${value})`}
         >
@@ -354,7 +354,7 @@ function RuleRow({
         </span>
         <button
           type="button"
-          className="step-btn"
+          className="step-btn hit"
           onClick={() => set(value + 1)}
           aria-label={`${label}: mehr (jetzt ${value})`}
         >

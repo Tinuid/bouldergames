@@ -137,7 +137,7 @@ export default function BoulderCard({
           {onEdit && (
             <button
               type="button"
-              className="flex h-8 w-8 items-center justify-center rounded-[9px] text-muted transition hover:bg-surface-2 hover:text-accent-text"
+              className="hit flex h-8 w-8 items-center justify-center rounded-[9px] text-muted transition hover:bg-surface-2 hover:text-accent-text"
               onClick={onEdit}
               aria-label="Boulder bearbeiten"
               title="Bearbeiten"

@@ -102,7 +102,7 @@ export default function Home() {
                   </div>
                 </button>
                 <button
-                  className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-[15px] text-muted transition hover:bg-surface-2 hover:text-ink"
+                  className="hit flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-[15px] text-muted transition hover:bg-surface-2 hover:text-ink"
                   aria-label="Aus Verlauf entfernen"
                   onClick={() => remove(h.sessionId)}
                 >
@@ -148,7 +148,7 @@ export default function Home() {
         <VersionBadge />
         <button
           type="button"
-          className="text-xs text-muted underline underline-offset-2 transition hover:text-ink"
+          className="hit text-xs text-muted underline underline-offset-2 transition hover:text-ink"
           onClick={() => setChangelogOpen(true)}
         >
           Was ist neu?

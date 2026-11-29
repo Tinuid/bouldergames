@@ -134,7 +134,7 @@ export default function FeedbackList() {
                   <span className="text-xs text-muted">{formatDateTime(f.created_at)}</span>
                   <button
                     type="button"
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-[16px] text-muted transition hover:bg-surface-2 hover:text-bad"
+                    className="hit flex h-8 w-8 items-center justify-center rounded-lg text-[16px] text-muted transition hover:bg-surface-2 hover:text-bad"
                     aria-label="Feedback löschen"
                     title="Löschen"
                     onClick={() => askDelete(f)}

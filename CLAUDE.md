@@ -758,6 +758,20 @@ generierte `<linearGradient>`-Defs statt CSS-String-Parsing) und `colorInk`/`col
 Kontrast der Grad-Zahl auf hellen Punkten. `AddBoulderDialog`/`BoulderPickers` (Auswahl) und
 `BoulderCard` (Farbklecks) nutzen den `swatch` – neue Farben **nur hier** ergänzen.
 
+**Lesbarkeit und Bedienbarkeit (seit 1.34.0).** Die Farb-Tokens in `src/index.css` halten WCAG AA
+(4,5:1 für Schrift); `colors.test.ts` liest sie per `?raw` (dafür `test.css.include` in
+`vite.config.ts`) und prüft die Kontraste. `--muted` ist die Farbe für Sekundärtext, Section-Labels und
+Placeholder; `--faint` nur noch für Deko (Chevrons, Trennpunkte). `--accent` ist der Flächen-Ton (Weiß
+darauf ≥ 4,5:1), Akzent als Schrift läuft über `text-accent-text` (`--accent-text`) – ein nacktes
+`text-accent` lehnt der Test ab. Die Grad-Ziffer auf Karten-Punkten wählt `colorInk` nach
+WCAG-Kontrast, bei Zweiton zählt der schlechtere Stop. Kleine Bedienelemente bekommen die Klasse `.hit`
+(unsichtbares `::before`, mindestens 44×44 px); benachbarte `.hit`-Elemente brauchen ein Raster von
+≥ 44 px, darum stehen die Filter-Chips mit größerem Abstand, und Container mit `overflow` schneiden die
+Fläche ab (der Versuchszähler im `ResultEditor` hat darum kein `overflow-hidden` mehr). `aria-label`
+verdeckt keinen sichtbaren Inhalt: lieber den sichtbaren Text lesen lassen und den Zweck als `sr-only`
+anhängen (Vorbild `LeaderboardSummary`), Zählerstände und – in fremden Ergebniszeilen – den Namen ins
+Label nehmen; Fieldsets haben eine `sr-only`-`legend`.
+
 **Gemeinsame Formular-Bausteine.** Grad-Kacheln, Farbkreise und das Foto-Feld liegen in
 `src/components/BoulderPickers.tsx` (`DifficultyPicker`, `ColorPicker`, `PhotoField`) und werden von
 `AddBoulderDialog` (Session) **und** `MapBoulderDialog` (Karte) benutzt. Bewusst reine Darstellung:

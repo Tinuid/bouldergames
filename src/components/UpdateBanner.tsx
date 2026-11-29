@@ -30,7 +30,7 @@ export default function UpdateBanner() {
         <button
           type="button"
           onClick={applyUpdate}
-          className="shrink-0 rounded-[10px] bg-accent px-3.5 py-2 font-display text-[14px] font-bold text-accent-ink transition active:scale-[0.97]"
+          className="hit shrink-0 rounded-[10px] bg-accent px-3.5 py-2 font-display text-[14px] font-bold text-accent-ink transition active:scale-[0.97]"
         >
           Neu laden
         </button>
@@ -39,7 +39,7 @@ export default function UpdateBanner() {
           onClick={() => setDismissed(true)}
           aria-label="Später"
           title="Später"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[16px] text-muted transition hover:text-ink"
+          className="hit flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[16px] text-muted transition hover:text-ink"
         >
           <X />
         </button>

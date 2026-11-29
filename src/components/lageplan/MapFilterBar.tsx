@@ -65,7 +65,7 @@ export default function MapFilterBar({
       onClick={() => onOpenChange(!open)}
       aria-expanded={open}
       aria-label={open ? 'Filter ausblenden' : 'Filter einblenden'}
-      className="-my-1 -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-2 hover:text-ink"
+      className="hit -my-1 -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-2 hover:text-ink"
     >
       {/* Der Pfeil zeigt, wohin es geht, nicht wo man ist: die Leiste sitzt unten und
           klappt nach unten weg (offen ⇒ Pfeil nach unten) bzw. nach oben auf
@@ -99,7 +99,7 @@ export default function MapFilterBar({
           {filtering && (
             <button
               type="button"
-              className="text-[12px] font-semibold text-accent-text"
+              className="hit text-[12px] font-semibold text-accent-text"
               onClick={() => onChange(EMPTY_FILTER)}
             >
               Zurücksetzen
@@ -109,9 +109,9 @@ export default function MapFilterBar({
         </div>
 
         {open && (
-          <div className="mt-2.5 flex flex-col gap-2.5">
+          <div className="mt-2.5 flex flex-col gap-4">
             {difficulties.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-3">
                 {difficulties.map((d) => {
                   const selected = value.difficulties.includes(d.code)
                   return (
@@ -127,7 +127,7 @@ export default function MapFilterBar({
                           ? `Schwierigkeit ${d.label}`
                           : `Grad ${d.label}`
                       }
-                      className={`flex h-[28px] w-[28px] items-center justify-center rounded-lg border font-num text-[13px] font-bold transition active:scale-90 ${
+                      className={`hit flex h-8 w-8 items-center justify-center rounded-lg border font-num text-[13px] font-bold transition active:scale-90 ${
                         selected
                           ? 'border-accent bg-accent text-accent-ink'
                           : 'border-border-strong bg-surface-2 text-ink'
@@ -141,7 +141,7 @@ export default function MapFilterBar({
             )}
 
             {colors.length > 0 && (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-4">
                 {colors.map((c) => {
                   const selected = value.colors.includes(c.name)
                   return (
@@ -152,7 +152,7 @@ export default function MapFilterBar({
                       title={c.name}
                       aria-label={c.name}
                       aria-pressed={selected}
-                      className={`h-[22px] w-[22px] rounded-full transition active:scale-90 ${
+                      className={`hit h-7 w-7 rounded-full transition active:scale-90 ${
                         selected
                           ? 'scale-110 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.14),0_0_0_2px_var(--surface),0_0_0_3px_var(--accent)]'
                           : 'shadow-[inset_0_0_0_1px_rgba(0,0,0,0.14)]'
@@ -172,7 +172,7 @@ export default function MapFilterBar({
                   role="radio"
                   aria-checked={value.tick === o.value}
                   onClick={() => onChange({ ...value, tick: o.value })}
-                  className={`rounded-sm2 border py-1.5 text-center text-[12px] font-semibold transition active:scale-95 ${
+                  className={`hit rounded-sm2 border py-1.5 text-center text-[12px] font-semibold transition active:scale-95 ${
                     value.tick === o.value
                       ? 'border-accent bg-accent text-accent-ink'
                       : 'border-border-strong bg-surface-2 text-ink'

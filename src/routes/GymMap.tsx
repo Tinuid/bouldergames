@@ -747,7 +747,7 @@ export default function GymMap() {
               ? `/s/${contextSession.id}${selectedId ? `?boulder=${selectedId}` : ''}`
               : '/'
           }
-          className="flex min-w-0 items-center gap-1 text-[14px] font-semibold text-muted"
+          className="hit flex min-w-0 items-center gap-1 text-[14px] font-semibold text-muted"
           onClick={(e) => {
             if (!contextSession) return
             e.preventDefault()
@@ -763,7 +763,7 @@ export default function GymMap() {
         {mode === 'select' ? (
           <button
             type="button"
-            className="flex items-center gap-1 rounded-btn bg-accent px-3 py-1.5 text-[13px] font-bold text-accent-ink"
+            className="hit flex items-center gap-1 rounded-btn bg-accent px-3 py-1.5 text-[13px] font-bold text-accent-ink"
             onClick={leaveSelectMode}
           >
             <Check className="text-[15px]" />
@@ -776,7 +776,7 @@ export default function GymMap() {
             {!contextBoulderId && !movingId && (
               <button
                 type="button"
-                className="rounded-btn border border-border-strong bg-surface-2 px-3 py-1.5 text-[13px] font-bold text-ink"
+                className="hit rounded-btn border border-border-strong bg-surface-2 px-3 py-1.5 text-[13px] font-bold text-ink"
                 onClick={enterSelectMode}
               >
                 Auswählen
@@ -785,7 +785,7 @@ export default function GymMap() {
             <button
               type="button"
               aria-label="Mehr"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-2 text-muted"
+              className="hit flex h-9 w-9 items-center justify-center rounded-full bg-surface-2 text-muted"
               onClick={() => setMenuOpen(true)}
             >
               <More />
@@ -833,7 +833,7 @@ export default function GymMap() {
               {contextSession.ended ? ' (beendet)' : ''}
             </span>
             {mode === 'browse' && contextSession.canAdd && (
-              <button type="button" className="shrink-0 underline" onClick={enterSelectMode}>
+              <button type="button" className="hit shrink-0 underline" onClick={enterSelectMode}>
                 Boulder hinzufügen
               </button>
             )}
@@ -849,7 +849,7 @@ export default function GymMap() {
             </span>
             <button
               type="button"
-              className="shrink-0 underline"
+              className="hit shrink-0 underline"
               onClick={() => (movingId ? setMovingId(null) : lockAdmin())}
             >
               {movingId ? 'Abbrechen' : 'Beenden'}
@@ -904,7 +904,7 @@ export default function GymMap() {
               {/* Ohne Knopf half bei einem Funkloch in der Halle nur ein Neustart (MAP-07). */}
               <button
                 type="button"
-                className="shrink-0 rounded-btn border border-white/60 px-2.5 py-1 font-bold"
+                className="hit shrink-0 rounded-btn border border-white/60 px-2.5 py-1 font-bold"
                 onClick={retry}
               >
                 Erneut versuchen
@@ -989,7 +989,7 @@ export default function GymMap() {
                 <button
                   type="button"
                   aria-label="Auswahl leeren"
-                  className="shrink-0 text-muted"
+                  className="hit shrink-0 text-muted"
                   onClick={() => setSelectedIds(new Set())}
                 >
                   <X className="text-[16px]" />
@@ -999,7 +999,7 @@ export default function GymMap() {
                 {contextSession?.canAdd ? (
                   <button
                     type="button"
-                    className="rounded-btn bg-accent px-3 py-2 text-[13px] font-bold text-accent-ink disabled:opacity-40"
+                    className="hit rounded-btn bg-accent px-3 py-2 text-[13px] font-bold text-accent-ink disabled:opacity-40"
                     disabled={selectedIds.size === 0}
                     onClick={() =>
                       addToSession(contextSession).catch((err) =>
@@ -1013,7 +1013,7 @@ export default function GymMap() {
                   <>
                     <button
                       type="button"
-                      className="rounded-btn border border-border-strong bg-surface-2 px-3 py-2 text-[13px] font-bold text-ink disabled:opacity-40"
+                      className="hit rounded-btn border border-border-strong bg-surface-2 px-3 py-2 text-[13px] font-bold text-ink disabled:opacity-40"
                       disabled={selectedIds.size === 0}
                       onClick={() => setPickerOpen(true)}
                     >
@@ -1021,7 +1021,7 @@ export default function GymMap() {
                     </button>
                     <button
                       type="button"
-                      className="rounded-btn bg-accent px-3 py-2 text-[13px] font-bold text-accent-ink disabled:opacity-40"
+                      className="hit rounded-btn bg-accent px-3 py-2 text-[13px] font-bold text-accent-ink disabled:opacity-40"
                       disabled={selectedIds.size === 0}
                       onClick={startChallenge}
                     >

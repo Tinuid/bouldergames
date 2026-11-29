@@ -127,6 +127,27 @@ body {
     @apply border-accent bg-accent text-accent-ink;
   }
 
+  /* ─────────── Trefferfläche ≥ 44×44 px ─────────── */
+  /* Vergrößert nur die tippbare Fläche, nicht das sichtbare Element: ein unsichtbares
+     ::before, zentriert, mindestens 44×44 px (UI-09, MAP-10). Regeln:
+     - Benachbarte .hit-Elemente brauchen ein Raster von ≥ 44 px (Größe + Abstand), sonst
+       überdeckt die Fläche des späteren die Kante des früheren (Fehltipp).
+     - Ein Container mit overflow (hidden/auto) schneidet die Fläche ab – dort nicht nutzen
+       bzw. den Container polstern.
+     - Positionierte Elemente (fixed/absolute) bleiben es: Utilities schlagen diese Klasse. */
+  .hit {
+    position: relative;
+  }
+  .hit::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+
   /* ─────────── Stepper ─────────── */
   .stepper {
     @apply flex items-center gap-1 rounded-[11px] border border-border bg-surface-2 p-[3px];

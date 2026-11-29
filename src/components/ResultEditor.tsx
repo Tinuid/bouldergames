@@ -183,9 +183,10 @@ export default function ResultEditor({
           <span aria-hidden="true" className="min-w-0 flex-1 truncate text-[14px] font-medium">
             {label}
           </span>
-          <div className="flex gap-1.5">
+          <div className="flex gap-1">
             {single && chosen ? (
-              // Gewählt: ein Knopf so breit wie beide zusammen (34 + 6 + 72), Zeilen bleiben bündig.
+              // Gewählt: ein Knopf so breit wie beide zusammen (40 + 4 + 84), Zeilen bleiben bündig.
+              // Breiten und Abstand ergeben ein 44-px-Raster für die Trefferflächen (.hit).
               <button
                 onClick={resetSingle}
                 aria-label={
@@ -194,7 +195,7 @@ export default function ResultEditor({
                     : `Nope${forWhom} – antippen zum Zurücksetzen`
                 }
                 title="Antippen zum Zurücksetzen"
-                className={`flex h-[34px] w-[112px] items-center justify-center gap-1.5 rounded-[10px] border font-display text-[13px] font-bold transition ${
+                className={`hit flex h-[34px] w-[128px] items-center justify-center gap-1.5 rounded-[10px] border font-display text-[13px] font-bold transition ${
                   chosen === 'flash' ? FLASH_ACTIVE_CLS : NOPE_ACTIVE_CLS
                 }`}
               >
@@ -214,7 +215,7 @@ export default function ResultEditor({
                   onClick={() => selectSingle('nope')}
                   aria-label={`Nope – nicht geflasht${forWhom}`}
                   title="Nope – nicht geflasht"
-                  className={`flex h-[34px] w-[34px] items-center justify-center rounded-[10px] border text-[17px] transition ${INACTIVE_CLS}`}
+                  className={`hit flex h-[34px] w-10 items-center justify-center rounded-[10px] border text-[17px] transition ${INACTIVE_CLS}`}
                 >
                   <span aria-hidden>🪂</span>
                 </button>
@@ -222,7 +223,7 @@ export default function ResultEditor({
                   onClick={() => selectSingle('flash')}
                   aria-label={`Flash${forWhom}`}
                   title="Flash"
-                  className={`flex h-[34px] w-[72px] items-center justify-center rounded-[10px] border text-[18px] transition ${INACTIVE_CLS}`}
+                  className={`hit flex h-[34px] w-[84px] items-center justify-center rounded-[10px] border text-[18px] transition ${INACTIVE_CLS}`}
                 >
                   <Bolt />
                 </button>
@@ -237,7 +238,7 @@ export default function ResultEditor({
                     aria-label={`${o.label}${forWhom}`}
                     title={o.label}
                     aria-pressed={active}
-                    className={`flex h-[34px] w-[34px] items-center justify-center rounded-[10px] border text-[16px] transition ${
+                    className={`hit flex h-[34px] w-10 items-center justify-center rounded-[10px] border text-[16px] transition ${
                       active ? o.activeCls : INACTIVE_CLS
                     }`}
                   >
@@ -249,7 +250,7 @@ export default function ResultEditor({
 
             {showCounter && (
               <div
-                className={`flex h-[34px] items-stretch overflow-hidden rounded-[10px] border transition ${counterCls}`}
+                className={`flex h-[34px] items-stretch rounded-[10px] border transition ${counterCls}`}
               >
                 {misses > 0 && (
                   <button
@@ -257,7 +258,7 @@ export default function ResultEditor({
                     disabled={minusDisabled}
                     aria-label={removeMissLabel}
                     title="Ein Versuch weniger"
-                    className="flex w-7 shrink-0 items-center justify-center transition disabled:opacity-35"
+                    className="hit flex w-11 shrink-0 items-center justify-center transition disabled:opacity-35"
                     style={dividerStyle}
                   >
                     <Minus className="text-[15px]" />
@@ -267,7 +268,7 @@ export default function ResultEditor({
                   onClick={addMiss}
                   aria-label={addMissLabel}
                   title="Ein Versuch mehr"
-                  className="flex min-w-[34px] items-center justify-center px-1.5"
+                  className="hit flex min-w-[44px] items-center justify-center px-1.5"
                 >
                   {misses > 0 ? (
                     <span className="font-num text-[15px] font-bold tabular-nums">{misses}</span>
@@ -302,7 +303,7 @@ export default function ResultEditor({
                 : `Nope, ${preview} Punkte – antippen zum Zurücksetzen`
             }
             title="Antippen zum Zurücksetzen"
-            className={`flex w-full items-center justify-between gap-2 rounded-sm2 border px-4 py-4 font-display text-[19px] font-bold transition ${
+            className={`hit flex w-full items-center justify-between gap-2 rounded-sm2 border px-4 py-4 font-display text-[19px] font-bold transition ${
               chosen === 'flash' ? FLASH_ACTIVE_CLS : NOPE_ACTIVE_CLS
             }`}
           >
@@ -327,7 +328,7 @@ export default function ResultEditor({
               onClick={() => selectSingle('nope')}
               aria-label="Nope – nicht geflasht"
               title="Nope – nicht geflasht"
-              className={`col-span-1 flex flex-col items-center justify-center gap-1 rounded-sm2 border px-1 py-2 font-display text-[13px] font-bold transition ${INACTIVE_CLS}`}
+              className={`hit col-span-1 flex flex-col items-center justify-center gap-1 rounded-sm2 border px-1 py-2 font-display text-[13px] font-bold transition ${INACTIVE_CLS}`}
             >
               <span aria-hidden className="text-[22px] leading-none">
                 🪂
@@ -336,7 +337,7 @@ export default function ResultEditor({
             </button>
             <button
               onClick={() => selectSingle('flash')}
-              className={`col-span-3 flex items-center justify-center gap-2 rounded-sm2 border px-2 py-4 font-display text-[19px] font-bold transition ${INACTIVE_CLS}`}
+              className={`hit col-span-3 flex items-center justify-center gap-2 rounded-sm2 border px-2 py-4 font-display text-[19px] font-bold transition ${INACTIVE_CLS}`}
             >
               <span className="text-[26px]">
                 <Bolt />
@@ -353,7 +354,7 @@ export default function ResultEditor({
                   key={o.status}
                   onClick={() => selectStatus(o.status)}
                   aria-pressed={active}
-                  className={`flex items-center justify-center gap-1.5 rounded-sm2 border px-1.5 py-2.5 font-display text-[14px] font-bold transition ${
+                  className={`hit flex items-center justify-center gap-1.5 rounded-sm2 border px-1.5 py-2.5 font-display text-[14px] font-bold transition ${
                     active ? o.activeCls : 'border-border-strong bg-surface-2 text-ink'
                   }`}
                 >
@@ -367,7 +368,7 @@ export default function ResultEditor({
               // Zweigeteilt, optisch weiter ein Knopf im Raster: schmales Minus zum Korrigieren
               // (erst ab dem ersten Versuch), breite Plus-Hälfte als Hauptaktion.
               <div
-                className={`flex items-stretch overflow-hidden rounded-sm2 border font-display text-[14px] font-bold transition ${counterCls}`}
+                className={`flex items-stretch rounded-sm2 border font-display text-[14px] font-bold transition ${counterCls}`}
               >
                 {misses > 0 && (
                   <button
@@ -375,7 +376,7 @@ export default function ResultEditor({
                     disabled={minusDisabled}
                     aria-label={removeMissLabel}
                     title="Ein Versuch weniger"
-                    className="flex w-10 shrink-0 items-center justify-center transition disabled:opacity-35"
+                    className="hit flex w-11 shrink-0 items-center justify-center transition disabled:opacity-35"
                     style={dividerStyle}
                   >
                     <Minus className="text-[16px]" />
@@ -385,7 +386,7 @@ export default function ResultEditor({
                   onClick={addMiss}
                   aria-label={addMissLabel}
                   title="Ein Versuch mehr"
-                  className="flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1.5 py-2.5"
+                  className="hit flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1.5 py-2.5"
                 >
                   {misses > 0 ? (
                     <span className="font-num text-lg font-bold tabular-nums">{misses}</span>

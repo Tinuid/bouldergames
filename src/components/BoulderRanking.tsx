@@ -151,7 +151,7 @@ export default function BoulderRanking({
             <button
               type="button"
               aria-label="Schließen"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xl leading-none text-muted transition hover:bg-surface-3 hover:text-ink"
+              className="hit flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xl leading-none text-muted transition hover:bg-surface-3 hover:text-ink"
               onClick={onClose}
             >
               <X />
