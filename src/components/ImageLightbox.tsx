@@ -6,6 +6,10 @@ import { useDialogEscape } from '../hooks/useDialogEscape'
  * Vollbild-Overlay für ein Boulder-Foto. Klick auf das Bild schaltet zwischen
  * "einpassen" und vergrößert (scrollbar) um; Hintergrund-Klick, X oder Escape
  * schließen. Bewusst ohne externe Lightbox-Library gehalten.
+ *
+ * Zentriert wird über `m-auto` am Bild, nicht über `items-center justify-center` am
+ * Container: ein vergrößertes Bild liefe sonst symmetrisch über, und der Überstand oben und
+ * links läge im nicht scrollbaren Bereich (UI-05). Auto-Margins werden bei Überlauf 0.
  */
 export default function ImageLightbox({
   src,
@@ -23,7 +27,7 @@ export default function ImageLightbox({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center overflow-auto bg-black/90 p-4"
+      className="fixed inset-0 z-[60] flex overflow-auto bg-black/90 p-4"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
@@ -41,8 +45,8 @@ export default function ImageLightbox({
         alt={alt ?? 'Boulder-Foto'}
         className={
           zoomed
-            ? 'max-w-none cursor-zoom-out'
-            : 'max-h-[90vh] max-w-full cursor-zoom-in object-contain'
+            ? 'm-auto max-w-none cursor-zoom-out'
+            : 'm-auto max-h-[90vh] max-w-full cursor-zoom-in object-contain'
         }
         onClick={(e) => {
           e.stopPropagation()
