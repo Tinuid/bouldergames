@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
+  DOT_DAMPING,
   DOUBLE_TAP_MS,
   DOUBLE_TAP_SLOP,
+  LABEL_DAMPING,
   MAX_ZOOM,
   MIN_ZOOM,
   TAP_MAX_MS,
@@ -212,9 +214,40 @@ describe('Größen', () => {
     expect(labelOpacity(8)).toBeCloseTo(0.35, 9)
   })
 
-  it('quantisiert den Zoom in feste Stufen', () => {
-    expect(quantizeZoom(1.012)).toBeCloseTo(1, 9)
-    expect(quantizeZoom(1.04)).toBeCloseTo(1.05, 9)
+  it('quantisiert den Zoom in feste, logarithmisch verteilte Stufen (MAP-08)', () => {
+    expect(quantizeZoom(1)).toBe(1)
+    expect(quantizeZoom(1.012)).toBe(1)
+    expect(quantizeZoom(2)).toBeCloseTo(2, 9)
+    expect(quantizeZoom(MAX_ZOOM)).toBeCloseTo(MAX_ZOOM, 9)
+    // Eine Stufe = Faktor 2^(1/6) ≈ 1,12.
+    expect(quantizeZoom(1.1)).toBeCloseTo(2 ** (1 / 6), 9)
+  })
+
+  it('ist idempotent und monoton', () => {
+    let prev = 0
+    for (let z = MIN_ZOOM; z <= MAX_ZOOM; z *= 1.01) {
+      const q = quantizeZoom(z)
+      expect(quantizeZoom(q)).toBeCloseTo(q, 9)
+      expect(q).toBeGreaterThanOrEqual(prev - 1e-12)
+      // Nie weiter als eine halbe Stufe vom echten Zoom entfernt.
+      expect(Math.abs(Math.log2(q / z))).toBeLessThanOrEqual(1 / 12 + 1e-9)
+      prev = q
+    }
+  })
+
+  it('kommt über den ganzen Zoombereich mit wenigen Stufen aus', () => {
+    const steps = new Set<number>()
+    for (let z = MIN_ZOOM; z <= MAX_ZOOM; z *= 1.005) steps.add(quantizeZoom(z))
+    expect(steps.size).toBeGreaterThanOrEqual(20)
+    expect(steps.size).toBeLessThanOrEqual(25)
+  })
+
+  it('ändert Punkt- und Label-Größe je Stufe spürbar, aber gedämpft', () => {
+    const a = quantizeZoom(3)
+    const b = quantizeZoom(a * 2 ** (1 / 6))
+    // Benachbarte Stufen: Punkte im Kartenmaßstab gut 8 % kleiner, Labels gut 9 %.
+    expect(dotRadius(b) / dotRadius(a)).toBeCloseTo(2 ** (-DOT_DAMPING / 6), 9)
+    expect(labelSize(b) / labelSize(a)).toBeCloseTo(2 ** (-LABEL_DAMPING / 6), 9)
   })
 })
 

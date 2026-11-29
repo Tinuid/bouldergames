@@ -46,7 +46,11 @@ export const LABEL_DAMPING = 0.85
 
 // Zoom wird für React-State gerundet: Punkte und Labels hängen davon ab, und ohne
 // Quantisierung würde jeder Pinch-Frame die ganze Punktebene neu rendern.
-export const ZOOM_STEP = 0.05
+//
+// Logarithmisch (MAP-08): gleich viele Stufen je Verdopplung, jede rund 12 % größer als
+// die vorige – zwischen MIN_ZOOM und MAX_ZOOM etwa 22 Stufen. Eine lineare Stufe von 0,05
+// waren rund 146, bei Zoom 6 unter 1 % und damit fast ein Re-Render pro Pinch-Frame.
+export const ZOOM_STEPS_PER_OCTAVE = 6
 
 // Größter Ausschnitt mit dem Seitenverhältnis des Containers, der den Grundriss
 // vollständig enthält, zentriert auf dessen Mitte. Damit ist
@@ -286,7 +290,7 @@ export function labelOpacity(zoom: number): number {
 }
 
 export function quantizeZoom(zoom: number): number {
-  return Math.round(zoom / ZOOM_STEP) * ZOOM_STEP
+  return 2 ** (Math.round(Math.log2(zoom) * ZOOM_STEPS_PER_OCTAVE) / ZOOM_STEPS_PER_OCTAVE)
 }
 
 // Ab dieser Zoomstufe werden überlappende Punkte auseinandergeschoben. Darunter
