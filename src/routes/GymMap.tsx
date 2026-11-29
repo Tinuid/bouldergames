@@ -621,14 +621,22 @@ export default function GymMap() {
       throw new Error(RELOCK_TEXT)
     }
     if (!gym || !userId) throw new Error('Die Halle ist noch nicht geladen – bitte kurz warten.')
-    const target = editing
+    // Aktuellen Stand lesen, nicht den beim Öffnen gemerkten (MAP-15): hat ein anderes
+    // Gerät den Boulder inzwischen verschoben oder sein Foto getauscht, ginge sonst der
+    // alte Stand zurück an den Server – und das alte Foto ist dann schon gelöscht.
+    const target = editing ? (boulders.find((b) => b.id === editing.id) ?? editing) : null
     const position = target ? { x: target.x, y: target.y } : placeAt
     if (!position) throw new Error('Keine Position gewählt – bitte erneut setzen.')
 
+    // Ein hier hochgeladenes Foto, das (noch) kein gespeicherter Boulder referenziert.
+    // Scheitert etwas davor, wird es wieder entfernt – Karten-Fotos erfasst kein Cleanup.
+    let orphan: string | null = null
     try {
       let imagePath = target?.image_path ?? null
-      if (values.image) imagePath = await uploadBoulderImage(values.image, userId)
-      else if (values.removeImage) imagePath = null
+      if (values.image) {
+        imagePath = await uploadBoulderImage(values.image, userId)
+        orphan = imagePath
+      } else if (values.removeImage) imagePath = null
 
       const saved = await upsertGymBoulder({
         key: adminKey,
@@ -641,6 +649,17 @@ export default function GymMap() {
         color: values.color,
         imagePath,
       })
+      // Ab hier gehört das Foto dem gespeicherten Boulder.
+      orphan = null
+      // Scheitert ein späterer Schritt, bearbeitet ein erneutes Speichern DIESEN Boulder,
+      // statt einen zweiten anzulegen (MAP-14).
+      setEditing(saved)
+
+      // Ersetztes/entferntes Foto best-effort aufräumen (fremde Uploads darf die
+      // Storage-Policy nicht löschen – das schluckt deleteBoulderImage). Vor dem Boulder
+      // der Woche, damit ein Fehler dort das alte Foto nicht verwaist zurücklässt.
+      const old = target?.image_path
+      if (old && old !== imagePath) await deleteBoulderImage(old)
 
       // Boulder der Woche: eigene RPC, die dem bisherigen der Halle die Markierung abnimmt.
       // Angehakt wird immer gesetzt (idempotent, der Zeitstempel bleibt) – falls ihn in der
@@ -650,20 +669,19 @@ export default function GymMap() {
         await setGymBoulderFeatured({ key: adminKey, id: saved.id, featured: values.featured })
       }
 
-      // Ersetztes/entferntes Foto best-effort aufräumen (fremde Uploads darf die
-      // Storage-Policy nicht löschen – das schluckt deleteBoulderImage).
-      const old = target?.image_path
-      if (old && old !== imagePath) await deleteBoulderImage(old)
-
       setPlaceAt(null)
       setEditing(null)
       refresh()
     } catch (err) {
+      // Auch beim abgelehnten Passwort: das Foto des gescheiterten Versuchs hängt an nichts.
+      if (orphan) void deleteBoulderImage(orphan)
       if (isWrongPasswordError(err)) {
         setAdminKey(null)
         setUnlockOpen(true)
         throw new Error(RELOCK_TEXT)
       }
+      // Ein Teilerfolg (Boulder gespeichert, Markierung nicht) steht schon auf der Karte.
+      refresh()
       throw err
     }
   }

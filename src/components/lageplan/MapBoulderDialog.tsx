@@ -70,10 +70,12 @@ export default function MapBoulderDialog({
     setFeatured(boulder?.featured_at != null)
     setError(null)
     setResetKey((k) => k + 1)
-    // Nur beim Öffnen bzw. Boulder-Wechsel vorbelegen – sonst überschriebe eine
-    // Realtime-Änderung die laufende Eingabe.
+    // Nur beim Öffnen vorbelegen – sonst überschriebe eine Realtime-Änderung die laufende
+    // Eingabe. Bewusst auch nicht beim Wechsel der Boulder-Id: nach einem Teilfehler beim
+    // Anlegen reicht der Screen den eben gespeicherten Boulder nach (MAP-14), und der
+    // zweite Versuch muss mit denselben Eingaben (Foto, Boulder der Woche) laufen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, boulder?.id])
+  }, [open])
 
   useDialogEscape(onClose, open)
 
