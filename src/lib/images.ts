@@ -93,6 +93,9 @@ export async function uploadBoulderImage(file: File, userId: string): Promise<st
   const path = `${userId}/${randomUuid()}.jpg`
   const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
     contentType: 'image/jpeg',
+    // Der Pfad ist eine frische uuid und wird nie überschrieben (upsert: false) – das Foto
+    // darf darum ein Jahr im Browser-Cache bleiben (Default von storage-js: 1 Stunde).
+    cacheControl: '31536000',
     upsert: false,
   })
   if (error) throw toError(error)

@@ -464,6 +464,18 @@ abläuft, entscheidet immer die **laufende** Version – Änderungen hier wirken
 Release. Der Sprung von 1.26.1 (`autoUpdate`) auf 1.26.2 brauchte einmalig einen kompletten Neustart der
 App, weil die alte Seite den wartenden Service Worker nicht aktivieren konnte.
 
+**Auslieferung (`vercel.json`, seit 1.34.0).** Security-Header für alle Pfade: CSP vorerst nur als
+`Content-Security-Policy-Report-Only` (Verstöße landen in der Browser-Konsole, nichts wird blockiert),
+dazu `nosniff`, `Referrer-Policy` und `X-Frame-Options: DENY`. Die CSP nennt den Supabase-Host
+einzeln (`img-src`, `connect-src` inkl. `wss:` für Realtime) – zieht das Projekt um oder kommt ein
+weiterer Host dazu (CDN, Analytics), muss er dort rein, bevor die CSP scharf geschaltet wird (Header in
+`Content-Security-Policy` umbenennen). Cache: `/assets/*` (gehashte Dateinamen) ein Jahr `immutable`,
+alles andere `no-cache` (`index.html`, `sw.js`, Manifest, SPA-Routen) – die Header-Quellen überlappen
+bewusst nicht. Der SPA-Rewrite lässt `/assets/` aus: ein fehlender Chunk liefert 404 statt
+`index.html`. Fotos werden mit `cacheControl: '31536000'` hochgeladen (Pfad ist eine frische uuid).
+Precache nur `woff2`, ohne die vietnamesischen Schnitte; nach dem Build darf `dist/sw.js` kein
+`.woff"` enthalten.
+
 **Automatisches Aufräumen verwaister Sessions.** Da ohne Accounts nichts je gelöscht wird, räumt ein
 nächtlicher Cron alte Sessions weg. Die Logik steckt in der `security definer`-RPC
 `cleanup_stale_sessions()` (Migration `0012`): sie löscht alle Sessions, auf die **eines** der

@@ -28,11 +28,17 @@ export default defineConfig({
         display: 'fullscreen',
         orientation: 'portrait',
         start_url: '/',
+        id: '/',
+        lang: 'de',
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
       },
       workbox: {
         navigateFallback: '/index.html',
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff,woff2}'],
+        // Nur woff2 – jeder Browser mit Service Worker kann es; woff wäre doppelt. Die
+        // vietnamesischen Schnitte braucht eine deutsche App nicht im Precache (bei Bedarf
+        // lädt der Browser sie normal nach).
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        globIgnores: ['**/*-vietnamese-*'],
       },
     }),
   ],
