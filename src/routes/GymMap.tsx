@@ -4,7 +4,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useRealtimeGym } from '../hooks/useRealtimeGym'
 import { useSvgPanZoom } from '../hooks/useSvgPanZoom'
 import { DEFAULT_GYM_SLUG } from '../lib/gyms'
-import { areaAt, areaLabel, LAGEPLAN_MAP_KEY, LAGEPLAN_VIEWBOX } from '../lib/areas'
+import { areaAfterMove, areaAt, areaLabel, LAGEPLAN_MAP_KEY, LAGEPLAN_VIEWBOX } from '../lib/areas'
 import { difficultyLabel } from '../lib/difficulty'
 import { isBoulderOfWeek } from '../lib/scoring'
 import {
@@ -312,11 +312,24 @@ export default function GymMap() {
   }, [])
 
   // Neue Position eines Boulders schreiben – EIN Weg für den Tipp und für „Hierhin“.
+  // Der Bereich bleibt beim Verschieben erhalten, solange der Punkt ihn nicht klar
+  // verlässt (MAP-05) – er kann von Hand korrigiert sein. Wechselt er, sagt es ein Hinweis.
+  const bouldersRef = useRef(boulders)
+  bouldersRef.current = boulders
   const commitMove = useCallback(
     (key: string, id: string, p: { x: number; y: number }) => {
       setMovingId(null)
-      moveGymBoulder({ key, id, x: p.x, y: p.y, area: areaAt(p.x, p.y) })
-        .then(refresh)
+      const previous = bouldersRef.current.find((b) => b.id === id)?.area ?? null
+      const area = areaAfterMove(previous, p.x, p.y)
+      moveGymBoulder({ key, id, x: p.x, y: p.y, area })
+        .then(() => {
+          if (area !== previous) {
+            setNotice(
+              `Bereich jetzt: ${areaLabel(area) ?? 'keiner'}${previous ? ` (vorher ${areaLabel(previous) ?? previous})` : ''}`,
+            )
+          }
+          refresh()
+        })
         .catch((err) => {
           if (isWrongPasswordError(err)) setAdminKey(null)
           setSaveError(errorMessage(err, 'Verschieben fehlgeschlagen.'))

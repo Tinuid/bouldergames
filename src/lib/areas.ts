@@ -143,7 +143,13 @@ export const HALL_FRAME =
 
 // Der handgeschriebene Titel links oben in der Aussparung des Rahmens – Teil der
 // Zeichnung, kein Bereich. Anker, Drehung und Größe aus dem matrix(...) des Originals.
-export const LAGEPLAN_TITLE = { text: 'Lageplan', x: 64.6, y: 117.1, rotate: -3.4, size: 53.2 } as const
+export const LAGEPLAN_TITLE = {
+  text: 'Lageplan',
+  x: 64.6,
+  y: 117.1,
+  rotate: -3.4,
+  size: 53.2,
+} as const
 
 const BY_ID = new Map(HALL_AREAS.map((a) => [a.id, a]))
 
@@ -251,4 +257,27 @@ export function areaAt(x: number, y: number, tolerance = AREA_SNAP_TOLERANCE): s
     }
   }
   return best
+}
+
+// Bis zu diesem Abstand vom Rand gilt ein verschobener Punkt noch als "in seinem
+// bisherigen Bereich" (SVG-User-Einheiten; doppelte Fang-Toleranz von areaAt).
+export const AREA_KEEP_TOLERANCE = 2 * AREA_SNAP_TOLERANCE
+
+// Abstand eines Punktes zu einem Bereich: 0 drinnen, sonst der kürzeste Randabstand.
+// Unbekannte Ids liegen unendlich weit weg.
+export function distanceToArea(id: string, x: number, y: number): number {
+  const i = HALL_AREAS.findIndex((a) => a.id === id)
+  if (i < 0) return Infinity
+  const rings = AREA_RINGS[i]
+  return pointInRings(rings, x, y) ? 0 : distanceToRings(rings, x, y)
+}
+
+// Bereich nach dem Verschieben eines Boulders (MAP-05). Der gespeicherte Bereich ist
+// womöglich von Hand korrigiert (areaAt rät in den Konkavitäten der Bänder falsch) und
+// bleibt darum stehen, solange der Punkt ihn nicht klar verlässt. Neu geraten wird nur,
+// wenn bisher keiner gesetzt war oder der Punkt weiter als AREA_KEEP_TOLERANCE draußen
+// liegt – dann gilt areaAt, notfalls auch null (Lauffläche).
+export function areaAfterMove(previous: string | null, x: number, y: number): string | null {
+  if (previous == null) return areaAt(x, y)
+  return distanceToArea(previous, x, y) <= AREA_KEEP_TOLERANCE ? previous : areaAt(x, y)
 }

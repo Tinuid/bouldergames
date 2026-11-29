@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { HALL_AREAS, LAGEPLAN_VIEWBOX, areaAt, areaLabel, parseRings } from './areas'
+import {
+  AREA_KEEP_TOLERANCE,
+  HALL_AREAS,
+  LAGEPLAN_VIEWBOX,
+  areaAfterMove,
+  areaAt,
+  areaLabel,
+  distanceToArea,
+  parseRings,
+} from './areas'
 // Die Migration als Text – so prüft der Test das echte CHECK-Vokabular statt einer Abschrift.
 import migration0018 from '../../supabase/migrations/0018_lageplan_v2.sql?raw'
 
@@ -127,5 +136,54 @@ describe('areaLabel', () => {
     expect(areaLabel(null)).toBeNull()
     expect(areaLabel(undefined)).toBeNull()
     expect(areaLabel('gibts-nicht')).toBe('gibts-nicht')
+  })
+})
+
+describe('areaAfterMove (MAP-05)', () => {
+  it('rät neu, wenn bisher kein Bereich gesetzt war', () => {
+    const [x, y] = INSIDE.pulverturm
+    expect(areaAfterMove(null, x, y)).toBe('pulverturm')
+  })
+
+  it('behält einen von Hand gesetzten Bereich, solange der Punkt in dessen Nähe bleibt', () => {
+    // Gesucht: ein Punkt knapp neben Bereich A, an dem areaAt etwas anderes (oder nichts)
+    // rät – genau dort überschrieb das alte Verschieben die Korrektur.
+    let found: { id: string; x: number; y: number; guess: string | null } | null = null
+    const { x: x0, y: y0, w, h } = LAGEPLAN_VIEWBOX
+    for (let x = x0; x <= x0 + w && !found; x += 10) {
+      for (let y = y0; y <= y0 + h && !found; y += 10) {
+        for (const a of HALL_AREAS) {
+          const d = distanceToArea(a.id, x, y)
+          const guess = areaAt(x, y)
+          if (d > 0 && d <= AREA_KEEP_TOLERANCE && guess !== a.id) {
+            found = { id: a.id, x, y, guess }
+            break
+          }
+        }
+      }
+    }
+    expect(found).not.toBeNull()
+    expect(areaAfterMove(found!.id, found!.x, found!.y)).toBe(found!.id)
+  })
+
+  it('behält den Bereich auch beim Verschieben innerhalb der Fläche', () => {
+    const [x, y] = INSIDE['kreide-heide']
+    expect(areaAfterMove('kreide-heide', x, y)).toBe('kreide-heide')
+  })
+
+  it('übernimmt den neuen Bereich, wenn der Punkt den alten klar verlässt', () => {
+    const [x, y] = INSIDE.pulverturm
+    expect(distanceToArea('kreide-heide', x, y)).toBeGreaterThan(AREA_KEEP_TOLERANCE)
+    expect(areaAfterMove('kreide-heide', x, y)).toBe('pulverturm')
+  })
+
+  it('setzt auf null, wenn der Punkt weit weg von allem landet', () => {
+    expect(areaAfterMove('kreide-heide', -2000, -2000)).toBeNull()
+  })
+
+  it('rät bei einem unbekannten gespeicherten Bereich neu', () => {
+    const [x, y] = INSIDE.pulverturm
+    expect(distanceToArea('abenteuerfels', x, y)).toBe(Infinity)
+    expect(areaAfterMove('abenteuerfels', x, y)).toBe('pulverturm')
   })
 })
