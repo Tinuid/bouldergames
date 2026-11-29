@@ -94,13 +94,15 @@ export function useRealtimeGym(slug: string, userId: string | undefined): GymDat
       }
       if (fresh('boulders')) setBoulders(b)
       if (fresh('ticks')) setTicks(t)
-      if (activeKey.current === k) {
+      // Nur das jüngste Gesamt-Laden setzt den Lade- und Fehlerzustand – eine überholte
+      // Antwort darf weder ein Banner zeigen noch eines wegnehmen.
+      if (fresh('gym')) {
         setNotFound(false)
         setError(null)
         setLoading(false)
       }
     } catch (err) {
-      if (activeKey.current !== k) return
+      if (!fresh('gym')) return
       // Hintergrund-Nachladen über einer schon geladenen Karte scheitert still – das
       // nächste Ereignis bzw. Aufwachen versucht es wieder.
       if (report || gymIdRef.current == null) {

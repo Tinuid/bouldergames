@@ -181,7 +181,11 @@ export default function GymMap() {
   useEffect(() => {
     if (pickAppliedRef.current || !startInPickMode || !contextSession?.canAdd) return
     pickAppliedRef.current = true
+    // Wie enterSelectMode: ein in der Ladezeit scharf geschaltetes Verschieben fällt weg (MAP-02).
     setSelectedId(null)
+    setMovingId(null)
+    setPlaceAt(null)
+    setEditing(null)
     setMode('select')
   }, [startInPickMode, contextSession])
 
