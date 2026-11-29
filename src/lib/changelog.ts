@@ -13,6 +13,11 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.32.0',
+    date: '29.11.2026',
+    text: 'Mehr Ordnung bei den Rechten: „Challenge löschen“ und „Wieder öffnen“ gibt es nur noch für den Host.\nNeue Challenges starten mit „Alle dürfen die Challenge beenden“ ausgeschaltet – wer möchte, schaltet es beim Erstellen oder später in den Einstellungen ein.\nVerlässt der Host die Challenge, sagt ihm die Rückfrage vorher, was ohne ihn nicht mehr geht – bis er wieder beitritt.',
+  },
+  {
     version: '1.31.0',
     date: '29.11.2026',
     text: 'Speichern ist verlässlicher: Klappt ein Eintrag nicht (z.B. kein Netz in der Halle), springt die Karte auf den gespeicherten Stand zurück, statt ein Ergebnis zu zeigen, das nie angekommen ist. Schnelles Tippen auf „+ Versuch“ verliert keine Versuche mehr. Ein versehentliches Top lässt sich ohne Versuchszähler wieder ganz zurücknehmen.\nFür Hosts: Unter „Einstellungen bearbeiten“ gibt es jetzt „Punkte neu berechnen“ – falls eine Neuberechnung unterbrochen wurde.\nAußerdem: verständliche deutsche Fehlermeldungen, eine Meldung beim Beitreten ohne Netz, und statt einer weißen Seite gibt es bei einem Fehler „Neu laden“.',
